@@ -1,0 +1,19 @@
+workflows:
+  android-flet-app:
+    name: Flet Android APK
+    instance_type: linux_x2 # Мощная машина на Linux
+    environment:
+      flutter: stable        # Codemagic сам подтянет нужный Flutter
+      python: 3.12
+    scripts:
+      - name: Install Flet
+        script: |
+          python3 -m pip install --upgrade pip
+          pip install flet[all]
+          pip install pyrebase4 cryptography pycryptodome
+      
+      - name: Build APK
+        script: |
+          flet build apk
+    artifacts:
+      - build/apk/*.apk      # Путь, откуда забрать готовый файл
