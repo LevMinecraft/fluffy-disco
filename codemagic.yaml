@@ -1,10 +1,9 @@
 workflows:
   android-flet-app:
     name: Flet Android APK
-    instance_type: linux_x2 # Мощная машина на Linux
+    instance_type: linux_x2
     environment:
-      flutter: stable        # Codemagic сам подтянет нужный Flutter
-      python: 3.12
+      flutter: stable
     scripts:
       - name: Install Flet
         script: |
@@ -16,4 +15,4 @@ workflows:
         script: |
           flet build apk
     artifacts:
-      - build/apk/*.apk      # Путь, откуда забрать готовый файл
+      - build/apk/*.apk
