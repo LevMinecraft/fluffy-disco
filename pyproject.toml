@@ -1,0 +1,26 @@
+[project]
+name = "messenger"
+version = "1.0.0"
+dependencies = [
+    "flet",
+    "pyrebase4",
+    "cryptography",
+    "pycryptodome"
+]
+[tool.flet]
+product = "messenger"
+
+[tool.flet.app]
+path = "src"
+module = "main"
+
+[tool.flet.android]
+bundle_id = "com.yoisss.messenger"
+adaptive_icon_background = "#000000"
+
+[tool.flet.android.boot_screen.flet]
+theme_mode = "dark"
+
+[tool.flet.android.splash]
+icon_fit = "none"
+
