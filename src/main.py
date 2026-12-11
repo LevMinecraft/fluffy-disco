@@ -30,28 +30,25 @@ def main(page: ft.Page):
     page.padding = 10
     
     # --- НАСТРОЙКА ТЕМ ---
-    # Темная: черно-синяя с оранжевым контуром
     page.dark_theme = ft.Theme(
         color_scheme=ft.ColorScheme(
-            primary="#FFA500",        # Оранжевый
+            primary="#FFA500",
             secondary="#FF8C00",
-            surface="#0B132B",        # Темно-синий/черный
+            surface="#0B132B",
             on_surface="white",
         )
     )
-    # Светлая: светло-серая с синими и фиолетовыми контурами
     page.theme = ft.Theme(
         color_scheme=ft.ColorScheme(
-            primary="#5A67D8",        # Синий
-            secondary="#9F7AEA",      # Светло-фиолетовый
-            surface="#F0F2F5",        # Светло-серый
+            primary="#5A67D8",
+            secondary="#9F7AEA",
+            surface="#F0F2F5",
             on_surface="black",
         )
     )
-    page.theme_mode = ft.ThemeMode.DARK # По умолчанию темная
+    page.theme_mode = ft.ThemeMode.DARK
     page.vertical_alignment = ft.MainAxisAlignment.CENTER
 
-    # Переменные сессии
     user_info = None
     current_email = ""
     current_uid = ""
@@ -68,7 +65,6 @@ def main(page: ft.Page):
             current_email = user_info['email']
             current_uid = user_info['localId']
             
-            # Пытаемся получить имя из базы
             try:
                 user_data = db.child("users").child(current_uid).get().val()
                 if user_data and "display_name" in user_data:
@@ -98,86 +94,16 @@ def main(page: ft.Page):
     # --- ЭКРАН ЧАТА ---
     def show_chat():
         page.clean()
+        page.overlay.clear() # Очищаем старые диалоги, чтобы они не накладывались
         page.vertical_alignment = ft.MainAxisAlignment.START
 
         chat_list = ft.Column(auto_scroll=True, expand=True, spacing=10)
+        all_messages = [] # Хранилище всех сообщений для перерисовки
+        
         new_message = ft.TextField(hint_text="Введите сообщение...", expand=True, on_submit=lambda e: send_click(e))
         send_button = ft.Button("Отправить")
 
-        # --- ДИАЛОГ НАСТРОЕК ---
-        def close_settings(e):
-            settings_dialog.open = False
-            page.update()
-
-        def save_settings(e):
-            nonlocal current_name
-            new_name = name_field.value.strip()
-            new_pass = pass_field.value.strip()
-            
-            if new_name:
-                try:
-                    db.child("users").child(current_uid).child("display_name").set(new_name)
-                    current_name = new_name
-                    name_field.value = ""
-                    page.snack_bar = ft.SnackBar(ft.Text("Имя обновлено!"))
-                    page.snack_bar.open = True
-                except Exception as ex:
-                    page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка имени: {ex}"))
-                    page.snack_bar.open = True
-
-            if new_pass:
-                try:
-                    auth.change_password(user_info['idToken'], new_pass)
-                    pass_field.value = ""
-                    page.snack_bar = ft.SnackBar(ft.Text("Пароль обновлен!"))
-                    page.snack_bar.open = True
-                except Exception as ex:
-                    page.snack_bar = ft.SnackBar(ft.Text("Ошибка пароля: минимум 6 символов"))
-                    page.snack_bar.open = True
-
-            settings_dialog.open = False
-            page.update()
-
-        name_field = ft.TextField(label="Новое имя", value=current_name)
-        pass_field = ft.TextField(label="Новый пароль", password=True, can_reveal_password=True)
-        
-        settings_dialog = ft.AlertDialog(
-            title=ft.Text("Настройки аккаунта"),
-            content=ft.Column([name_field, pass_field], tight=True, spacing=15),
-            actions=[
-                ft.TextButton("Отмена", on_click=close_settings),
-                ft.Button("Сохранить", on_click=save_settings)
-            ]
-        )
-
-        def open_settings(e):
-            page.overlay.append(settings_dialog)
-            settings_dialog.open = True
-            page.update()
-
-        # --- ПЕРЕКЛЮЧАТЕЛЬ ТЕМ ---
-        def toggle_theme(e):
-            page.theme_mode = ft.ThemeMode.LIGHT if page.theme_mode == ft.ThemeMode.DARK else ft.ThemeMode.DARK
-            page.update()
-
-        theme_icon = ft.Icons.LIGHT_MODE if page.theme_mode == ft.ThemeMode.DARK else ft.Icons.DARK_MODE
-
-        def send_click(e):
-            text = new_message.value.strip()
-            if not text:
-                return
-            db.child("messages").push({
-                "user": current_name,
-                "email": current_email,
-                "text": text,
-                "timestamp": datetime.datetime.now().isoformat()
-            })
-            new_message.value = ""
-            page.update()
-
-        send_button.on_click = send_click
-
-        # --- ОТРИСОВКА ПУЗЫРЕЙ ---
+        # --- ФУНКЦИЯ СОЗДАНИЯ ПУЗЫРЯ ---
         def create_bubble(data):
             is_own = (data.get('email') == current_email)
             try:
@@ -185,6 +111,7 @@ def main(page: ft.Page):
             except:
                 time_str = ""
 
+            # Цвета в зависимости от темы
             if page.theme_mode == ft.ThemeMode.DARK:
                 bg = "#FFA500" if is_own else "#1C2541"
                 txt_color = "black" if is_own else "white"
@@ -207,25 +134,118 @@ def main(page: ft.Page):
             )
             return ft.Row([bubble], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
 
+        # --- ПЕРЕРИСОВКА ВСЕХ СООБЩЕНИЙ ---
+        def refresh_chat_list():
+            chat_list.controls.clear()
+            for msg in all_messages:
+                chat_list.controls.append(create_bubble(msg))
+            chat_list.update()
+
+        # --- ПЕРЕКЛЮЧАТЕЛЬ ТЕМ ---
+        theme_btn = ft.IconButton(
+            icon=ft.Icons.LIGHT_MODE if page.theme_mode == ft.ThemeMode.DARK else ft.Icons.DARK_MODE,
+            tooltip="Сменить тему"
+        )
+
+        def toggle_theme(e):
+            if page.theme_mode == ft.ThemeMode.DARK:
+                page.theme_mode = ft.ThemeMode.LIGHT
+                theme_btn.icon = ft.Icons.DARK_MODE
+            else:
+                page.theme_mode = ft.ThemeMode.DARK
+                theme_btn.icon = ft.Icons.LIGHT_MODE
+            
+            page.update()
+            refresh_chat_list() # Перерисовываем пузыри под новую тему
+
+        theme_btn.on_click = toggle_theme
+
+        # --- НАСТРОЙКИ АККАУНТА ---
+        name_field = ft.TextField(label="Новое имя", value=current_name)
+        pass_field = ft.TextField(label="Новый пароль", password=True, can_reveal_password=True)
+        
+        def close_settings(e):
+            page.close(settings_dialog)
+
+        def save_settings(e):
+            nonlocal current_name
+            new_name = name_field.value.strip()
+            new_pass = pass_field.value.strip()
+            
+            if new_name:
+                try:
+                    db.child("users").child(current_uid).child("display_name").set(new_name)
+                    current_name = new_name
+                    page.snack_bar = ft.SnackBar(ft.Text("Имя обновлено!"))
+                    page.snack_bar.open = True
+                except Exception as ex:
+                    page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка имени: {ex}"))
+                    page.snack_bar.open = True
+
+            if new_pass:
+                try:
+                    auth.change_password(user_info['idToken'], new_pass)
+                    page.snack_bar = ft.SnackBar(ft.Text("Пароль обновлен!"))
+                    page.snack_bar.open = True
+                except Exception as ex:
+                    page.snack_bar = ft.SnackBar(ft.Text("Ошибка пароля: минимум 6 символов"))
+                    page.snack_bar.open = True
+
+            page.close(settings_dialog)
+            page.update()
+
+        settings_dialog = ft.AlertDialog(
+            title=ft.Text("Настройки аккаунта"),
+            content=ft.Column([name_field, pass_field], tight=True, spacing=15),
+            actions=[
+                ft.TextButton("Закрыть", on_click=close_settings),
+                ft.Button("Сохранить", on_click=save_settings)
+            ]
+        )
+
+        def open_settings(e):
+            page.open(settings_dialog)
+
+        # --- ОТПРАВКА СООБЩЕНИЙ ---
+        def send_click(e):
+            text = new_message.value.strip()
+            if not text:
+                return
+            db.child("messages").push({
+                "user": current_name,
+                "email": current_email,
+                "text": text,
+                "timestamp": datetime.datetime.now().isoformat()
+            })
+            new_message.value = ""
+            page.update()
+
+        send_button.on_click = send_click
+
+        # --- ПОЛУЧЕНИЕ СООБЩЕНИЙ ---
         def on_message_added(message):
             if message["event"] == "put" and message["data"] is not None:
                 data = message["data"]
                 try:
                     if "text" in data:
+                        # Пришло одно новое сообщение
+                        all_messages.append(data)
                         chat_list.controls.append(create_bubble(data))
                         chat_list.update()
                     else:
-                        chat_list.controls.clear()
+                        # Пришла вся история при входе
+                        all_messages.clear()
                         sorted_msgs = sorted(data.values(), key=lambda x: x.get('timestamp', ''))
                         for msg in sorted_msgs:
                             if isinstance(msg, dict) and "text" in msg:
-                                chat_list.controls.append(create_bubble(msg))
-                        chat_list.update()
+                                all_messages.append(msg)
+                        refresh_chat_list()
                 except Exception as ex:
                     print("UI Error:", ex)
 
         def logout_click(e):
             page.clean()
+            page.overlay.clear()
             main(page)
             page.update()
 
@@ -233,7 +253,7 @@ def main(page: ft.Page):
         app_bar = ft.Row([
             ft.Text(f"Чат ({current_name})", size=20, weight=ft.FontWeight.BOLD),
             ft.Row([
-                ft.IconButton(icon=theme_icon, on_click=toggle_theme, tooltip="Сменить тему"),
+                theme_btn,
                 ft.IconButton(icon=ft.Icons.SETTINGS, on_click=open_settings, tooltip="Настройки"),
                 ft.IconButton(icon=ft.Icons.LOGOUT, on_click=logout_click, tooltip="Выйти")
             ])
