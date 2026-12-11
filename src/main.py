@@ -32,18 +32,12 @@ def main(page: ft.Page):
     # --- НАСТРОЙКА ТЕМ ---
     page.dark_theme = ft.Theme(
         color_scheme=ft.ColorScheme(
-            primary="#FFA500",
-            secondary="#FF8C00",
-            surface="#0B132B",
-            on_surface="white",
+            primary="#FFA500", secondary="#FF8C00", surface="#0B132B", on_surface="white",
         )
     )
     page.theme = ft.Theme(
         color_scheme=ft.ColorScheme(
-            primary="#5A67D8",
-            secondary="#9F7AEA",
-            surface="#F0F2F5",
-            on_surface="black",
+            primary="#5A67D8", secondary="#9F7AEA", surface="#F0F2F5", on_surface="black",
         )
     )
     page.theme_mode = ft.ThemeMode.DARK
@@ -55,8 +49,9 @@ def main(page: ft.Page):
     current_name = ""
 
     # --- ЭКРАН АВТОРИЗАЦИИ ---
-    email_input = ft.TextField(label="Email", width=300)
-    pass_input = ft.TextField(label="Пароль", password=True, can_reveal_password=True, width=300)
+    # Используем expand=True для полей, чтобы они растягивались на мобильных
+    email_input = ft.TextField(label="Email", expand=True)
+    pass_input = ft.TextField(label="Пароль", password=True, can_reveal_password=True, expand=True)
     
     def login_click(e):
         nonlocal user_info, current_email, current_uid, current_name
@@ -74,7 +69,7 @@ def main(page: ft.Page):
             except:
                 current_name = current_email.split("@")[0]
 
-            show_chat()
+            show_chat("global", "Общий чат")
         except Exception as ex:
             page.snack_bar = ft.SnackBar(ft.Text("Ошибка: Неверный email или пароль"))
             page.snack_bar.open = True
@@ -82,7 +77,11 @@ def main(page: ft.Page):
 
     def register_click(e):
         try:
-            auth.create_user_with_email_and_password(email_input.value, pass_input.value)
+            user = auth.create_user_with_email_and_password(email_input.value, pass_input.value)
+            # Сохраняем никнейм при регистрации (по умолчанию - часть email до @)
+            default_name = email_input.value.split("@")[0]
+            db.child("users").child(user['localId']).set({"display_name": default_name})
+            
             page.snack_bar = ft.SnackBar(ft.Text("Аккаунт создан! Теперь войдите."))
             page.snack_bar.open = True
             page.update()
@@ -91,24 +90,74 @@ def main(page: ft.Page):
             page.snack_bar.open = True
             page.update()
 
+    # --- ПОИСК ПОЛЬЗОВАТЕЛЕЙ (ДЛЯ ЛС) ---
+    def open_search_dialog(e):
+        search_input = ft.TextField(label="Введите никнейм", expand=True)
+        results_list = ft.ListView(expand=True, spacing=10)
+        
+        def search_user(e):
+            query = search_input.value.strip().lower()
+            results_list.controls.clear()
+            if not query:
+                return
+            
+            try:
+                all_users = db.child("users").get().val()
+                if all_users:
+                    for uid, data in all_users.items():
+                        if uid == current_uid:
+                            continue # Себя не ищем
+                        name = data.get("display_name", "").lower()
+                        if query in name:
+                            # Добавляем кнопку для начала чата
+                            results_list.controls.append(
+                                ft.ListTile(
+                                    title=ft.Text(data.get("display_name", "Неизвестный")),
+                                    on_click=lambda e, u=uid, n=data.get("display_name"): (
+                                        page.close(search_dialog),
+                                        show_chat(u, n)
+                                    )
+                                )
+                            )
+            except Exception as ex:
+                results_list.controls.append(ft.Text(f"Ошибка поиска: {ex}"))
+            page.update()
+
+        search_dialog = ft.AlertDialog(
+            title=ft.Text("Найти собеседника"),
+            content=ft.Column([
+                search_input,
+                ft.Button("Найти", on_click=search_user),
+                ft.Divider(),
+                results_list
+            ], tight=True, width=300),
+            actions=[ft.TextButton("Отмена", on_click=lambda e: page.close(search_dialog))]
+        )
+        page.open(search_dialog)
+
     # --- ЭКРАН ЧАТА ---
-    def show_chat():
+    def show_chat(chat_id, chat_title):
         page.clean()
         page.overlay.clear()
         page.vertical_alignment = ft.MainAxisAlignment.START
 
-        # Используем ListView для лучшей прокрутки
+        # Определяем, куда обращаться в БД (общий чат или ЛС)
+        if chat_id == "global":
+            db_path = db.child("messages")
+        else:
+            # Ключ для ЛС: сортируем UID, чтобы у обоих был одинаковый путь
+            dm_key = "_".join(sorted([current_uid, chat_id]))
+            db_path = db.child("dms").child(dm_key).child("messages")
+
         chat_list = ft.ListView(expand=True, spacing=10, auto_scroll=True)
         all_messages = []
-        seen_messages = set() # Защита от дублей
+        seen_messages = set()
         
-        new_message = ft.TextField(hint_text="Введите сообщение...", expand=True, on_submit=lambda e: send_click(e))
+        new_message = ft.TextField(hint_text="Сообщение...", expand=True, on_submit=lambda e: send_click(e))
         send_button = ft.Button("Отправить")
 
         def create_bubble(data):
-            # Проверяем, наше ли это сообщение (по email или по имени)
             is_own = (data.get('email') == current_email) or (data.get('email') is None and data.get('user') == current_name)
-            
             try:
                 time_str = datetime.datetime.fromisoformat(data.get('timestamp', '')).strftime("%H:%M")
             except:
@@ -129,11 +178,9 @@ def main(page: ft.Page):
                     ft.Text(data.get('text', ''), size=16, color=txt_color),
                     ft.Text(time_str, size=10, color=txt_color, opacity=0.8)
                 ], spacing=2),
-                bgcolor=bg,
-                border=border,
-                border_radius=15,
-                padding=10
+                bgcolor=bg, border=border, border_radius=15, padding=10
             )
+            # Ограничиваем ширину пузыря, чтобы на планшетах он не растягивался на весь экран
             return ft.Row([bubble], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
 
         def refresh_chat_list():
@@ -143,8 +190,7 @@ def main(page: ft.Page):
             chat_list.update()
 
         theme_btn = ft.IconButton(
-            icon=ft.Icons.LIGHT_MODE if page.theme_mode == ft.ThemeMode.DARK else ft.Icons.DARK_MODE,
-            tooltip="Сменить тему"
+            icon=ft.Icons.LIGHT_MODE if page.theme_mode == ft.ThemeMode.DARK else ft.Icons.DARK_MODE
         )
 
         def toggle_theme(e):
@@ -154,12 +200,12 @@ def main(page: ft.Page):
             else:
                 page.theme_mode = ft.ThemeMode.DARK
                 theme_btn.icon = ft.Icons.LIGHT_MODE
-            
             page.update()
             refresh_chat_list()
 
         theme_btn.on_click = toggle_theme
 
+        # --- НАСТРОЙКИ ---
         name_field = ft.TextField(label="Новое имя", value=current_name)
         pass_field = ft.TextField(label="Новый пароль", password=True, can_reveal_password=True)
         
@@ -179,7 +225,7 @@ def main(page: ft.Page):
                     page.snack_bar = ft.SnackBar(ft.Text("Имя обновлено!"))
                     page.snack_bar.open = True
                 except Exception as ex:
-                    page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка имени: {ex}"))
+                    page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка: {ex}"))
                     page.snack_bar.open = True
 
             if new_pass:
@@ -188,7 +234,7 @@ def main(page: ft.Page):
                     page.snack_bar = ft.SnackBar(ft.Text("Пароль обновлен!"))
                     page.snack_bar.open = True
                 except Exception as ex:
-                    page.snack_bar = ft.SnackBar(ft.Text("Ошибка пароля: минимум 6 символов"))
+                    page.snack_bar = ft.SnackBar(ft.Text("Ошибка пароля"))
                     page.snack_bar.open = True
 
             settings_dialog.open = False
@@ -204,17 +250,17 @@ def main(page: ft.Page):
         )
 
         def open_settings(e):
-            # Возвращаем классический метод работы с диалогами
             if settings_dialog not in page.overlay:
                 page.overlay.append(settings_dialog)
             settings_dialog.open = True
             page.update()
 
+        # --- ОТПРАВКА ---
         def send_click(e):
             text = new_message.value.strip()
             if not text:
                 return
-            db.child("messages").push({
+            db_path.push({
                 "user": current_name,
                 "email": current_email,
                 "text": text,
@@ -225,12 +271,12 @@ def main(page: ft.Page):
 
         send_button.on_click = send_click
 
+        # --- ПОЛУЧЕНИЕ ---
         def on_message_added(message):
             if message["event"] == "put" and message["data"] is not None:
                 data = message["data"]
                 try:
                     if "text" in data:
-                        # Пришло одно новое сообщение
                         msg_key = f"{data.get('timestamp')}_{data.get('text')}_{data.get('user')}"
                         if msg_key not in seen_messages:
                             seen_messages.add(msg_key)
@@ -238,7 +284,6 @@ def main(page: ft.Page):
                             chat_list.controls.append(create_bubble(data))
                             chat_list.update()
                     else:
-                        # Пришла вся история
                         all_messages.clear()
                         seen_messages.clear()
                         sorted_msgs = sorted(data.values(), key=lambda x: x.get('timestamp', ''))
@@ -258,30 +303,60 @@ def main(page: ft.Page):
             main(page)
             page.update()
 
+        # --- ВЕРХНЯЯ ПАНЕЛЬ ---
+        # Если мы в ЛС, показываем кнопку "Назад" в общий чат
+        leading_icon = ft.IconButton(
+            icon=ft.Icons.ARROW_BACK, 
+            on_click=lambda e: show_chat("global", "Общий чат"),
+            visible=(chat_id != "global")
+        )
+
         app_bar = ft.Row([
-            ft.Text(f"Чат ({current_name})", size=20, weight=ft.FontWeight.BOLD),
+            leading_icon,
+            ft.Text(chat_title, size=18, weight=ft.FontWeight.BOLD, expand=True),
             ft.Row([
+                ft.IconButton(icon=ft.Icons.SEARCH, on_click=open_search_dialog, tooltip="Найти человека"),
                 theme_btn,
-                ft.IconButton(icon=ft.Icons.SETTINGS, on_click=open_settings, tooltip="Настройки"),
-                ft.IconButton(icon=ft.Icons.LOGOUT, on_click=logout_click, tooltip="Выйти")
+                ft.IconButton(icon=ft.Icons.SETTINGS, on_click=open_settings),
+                ft.IconButton(icon=ft.Icons.LOGOUT, on_click=logout_click)
             ])
         ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
 
-        page.add(app_bar, ft.Divider(), chat_list, ft.Row([new_message, send_button]))
+        # Обернули всё в SafeArea, чтобы на телефонах с "челкой" ничего не обрезалось
+        page.add(
+            ft.SafeArea(
+                ft.Column([
+                    app_bar, 
+                    ft.Divider(), 
+                    chat_list, 
+                    ft.Row([new_message, send_button])
+                ], expand=True)
+            )
+        )
         page.update()
 
-        db.child("messages").stream(on_message_added)
+        # ВАЖНО: Отписываемся от старого потока при смене чата (чтобы не было утечек памяти)
+        try:
+            if hasattr(page, 'current_stream'):
+                page.current_stream.close()
+        except: pass
+        
+        page.current_stream = db_path.stream(on_message_added)
 
     # --- СБОРКА ЭКРАНА ВХОДА ---
     page.clean()
     page.add(
-        ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD),
-        email_input,
-        pass_input,
-        ft.Row([
-            ft.Button("Войти", on_click=login_click, width=140),
-            ft.Button("Регистрация", on_click=register_click, width=140)
-        ], alignment=ft.MainAxisAlignment.CENTER)
+        ft.SafeArea(
+            ft.Column([
+                ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
+                email_input,
+                pass_input,
+                ft.Row([
+                    ft.Button("Войти", on_click=login_click, expand=True),
+                    ft.Button("Регистрация", on_click=register_click, expand=True)
+                ], alignment=ft.MainAxisAlignment.CENTER)
+            ], alignment=ft.MainAxisAlignment.CENTER, expand=True)
+        )
     )
 
 if __name__ == "__main__":
