@@ -22,6 +22,13 @@ firebase = pyrebase.initialize_app(config)
 auth = firebase.auth()
 db = firebase.database()
 
+# Автоматически создаем настройки, если их нет
+try:
+    if db.child("settings").child("maintenance").get().val() is None:
+        db.child("settings").child("maintenance").set(0)
+except:
+    pass
+
 # ==========================================
 # 2. ИНТЕРФЕЙС (FLET)
 # ==========================================
@@ -29,7 +36,6 @@ def main(page: ft.Page):
     page.title = "Flet Messenger"
     page.padding = 10
     
-    # --- НАСТРОЙКА ТЕМ ---
     page.dark_theme = ft.Theme(
         color_scheme=ft.ColorScheme(
             primary="#FFA500", secondary="#FF8C00", surface="#0B132B", on_surface="white",
@@ -43,7 +49,6 @@ def main(page: ft.Page):
     page.theme_mode = ft.ThemeMode.DARK
     page.vertical_alignment = ft.MainAxisAlignment.CENTER
 
-    # Глобальные переменные состояния
     user_info = None
     current_email = ""
     current_uid = ""
@@ -56,14 +61,15 @@ def main(page: ft.Page):
         page.is_maintenance = True
         page.clean()
         page.overlay.clear()
-        
+        page.vertical_alignment = ft.MainAxisAlignment.CENTER
         page.add(
             ft.SafeArea(
                 ft.Column([
                     ft.Text("🛠️", size=80),
                     ft.Text("Технические работы.", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
                     ft.Text("Скоро все починим!", size=20, text_align=ft.TextAlign.CENTER),
-                ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER, expand=True)
+                ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER, expand=True),
+                expand=True
             )
         )
         page.update()
@@ -105,7 +111,6 @@ def main(page: ft.Page):
                 user = auth.create_user_with_email_and_password(email_input.value, pass_input.value)
                 default_name = email_input.value.split("@")[0]
                 db.child("users").child(user['localId']).set({"display_name": default_name})
-                
                 page.snack_bar = ft.SnackBar(ft.Text("Аккаунт создан! Теперь войдите."))
                 page.snack_bar.open = True
                 page.update()
@@ -124,15 +129,17 @@ def main(page: ft.Page):
                         ft.Button("Войти", on_click=login_click, expand=True),
                         ft.Button("Регистрация", on_click=register_click, expand=True)
                     ], alignment=ft.MainAxisAlignment.CENTER)
-                ], alignment=ft.MainAxisAlignment.CENTER, expand=True)
+                ], alignment=ft.MainAxisAlignment.CENTER, expand=True),
+                expand=True
             )
         )
         page.update()
 
-    # --- ПОИСК ПОЛЬЗОВАТЕЛЕЙ (ДЛЯ ЛС) ---
+    # --- ПОИСК ПОЛЬЗОВАТЕЛЕЙ (ИСПРАВЛЕННЫЙ ДИАЛОГ) ---
     def open_search_dialog(e):
         search_input = ft.TextField(label="Введите никнейм", expand=True)
-        results_list = ft.ListView(expand=True, spacing=10)
+        # Ограничиваем высоту списка, чтобы диалог не растягивался
+        results_list = ft.Column(scroll=ft.ScrollMode.ADAPTIVE, height=200)
         
         def start_dm(uid, name):
             search_dialog.open = False
@@ -165,12 +172,15 @@ def main(page: ft.Page):
 
         search_dialog = ft.AlertDialog(
             title=ft.Text("Найти собеседника"),
-            content=ft.Column([
-                search_input,
-                ft.Button("Найти", on_click=search_user),
-                ft.Divider(),
-                results_list
-            ], tight=True, width=300),
+            content=ft.Container(
+                content=ft.Column([
+                    search_input,
+                    ft.Button("Найти", on_click=search_user),
+                    ft.Divider(),
+                    results_list
+                ], tight=True),
+                width=300
+            ),
             actions=[ft.TextButton("Закрыть", on_click=lambda e: (setattr(search_dialog, 'open', False), page.update()))]
         )
         
@@ -184,7 +194,7 @@ def main(page: ft.Page):
         nonlocal active_stream
         page.clean()
         page.overlay.clear()
-        page.vertical_alignment = ft.MainAxisAlignment.START
+        page.vertical_alignment = ft.MainAxisAlignment.START # Прижимаем всё наверх
 
         if chat_id == "global":
             db_path = db.child("messages")
@@ -192,6 +202,7 @@ def main(page: ft.Page):
             dm_key = "_".join(sorted([current_uid, chat_id]))
             db_path = db.child("dms").child(dm_key).child("messages")
 
+        # Список сообщений, который занимает всё свободное место
         chat_list = ft.ListView(expand=True, spacing=10, auto_scroll=True)
         all_messages = []
         seen_messages = set()
@@ -298,10 +309,12 @@ def main(page: ft.Page):
             settings_dialog.open = True
             page.update()
 
+        # --- ОТПРАВКА (ИСПРАВЛЕНО: явный путь) ---
         def send_click(e):
             text = new_message.value.strip()
             if not text:
                 return
+            # Используем db_path напрямую, чтобы сообщение точно попало в нужную ветку
             db_path.push({
                 "user": current_name,
                 "email": current_email,
@@ -362,33 +375,33 @@ def main(page: ft.Page):
             ])
         ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
 
+        # ИСПРАВЛЕНИЕ МАКЕТА: 
+        # SafeArea(expand=True) + Column(expand=True) + ListView(expand=True) 
+        # заставляют поле ввода прижаться к низу
         page.add(
             ft.SafeArea(
-                ft.Column([
+                content=ft.Column([
                     app_bar, 
-                    ft.Divider(), 
+                    ft.Divider(height=1), 
                     chat_list, 
                     ft.Row([new_message, send_button])
-                ], expand=True)
+                ], expand=True),
+                expand=True
             )
         )
         page.update()
 
         if active_stream:
-            try:
-                active_stream.close()
-            except:
-                pass
+            try: active_stream.close()
+            except: pass
         
         active_stream = db_path.stream(on_message_added)
 
     # --- ПРОВЕРКА РЕЖИМА ТЕХРАБОТ ---
     def check_maintenance(message=None):
         if message:
-            # Вызывается при изменении в базе
             val = message["data"]
         else:
-            # Вызывается при старте
             try:
                 val = db.child("settings").child("maintenance").get().val()
             except:
@@ -404,12 +417,9 @@ def main(page: ft.Page):
             if page.is_maintenance:
                 show_login()
             elif message is None:
-                show_login() # Первичный запуск
+                show_login()
 
-    # Запускаем проверку при старте
     check_maintenance()
-
-    # И слушаем изменения в реальном времени
     db.child("settings").child("maintenance").stream(check_maintenance)
 
 if __name__ == "__main__":
