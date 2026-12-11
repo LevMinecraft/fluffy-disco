@@ -19,7 +19,7 @@ config = {
 }
 
 firebase = pyrebase.initialize_app(config)
-auth = firebase.auth()  # <-- Добавили авторизацию
+auth = firebase.auth()
 db = firebase.database()
 
 # ==========================================
@@ -37,38 +37,32 @@ def main(page: ft.Page):
     
     def login_click(e):
         try:
-            # Пытаемся войти
             user = auth.sign_in_with_email_and_password(email_input.value, pass_input.value)
-            show_chat(user['email']) # Если успешно, показываем чат
+            show_chat(user['email'])
         except Exception as ex:
-            # Если ошибка (неверный пароль и т.д.)
             page.snack_bar = ft.SnackBar(ft.Text("Ошибка входа: Неверный email или пароль"))
             page.snack_bar.open = True
             page.update()
 
     def register_click(e):
         try:
-            # Создаем нового пользователя
-            user = auth.create_user_with_email_and_password(email_input.value, pass_input.value)
+            auth.create_user_with_email_and_password(email_input.value, pass_input.value)
             page.snack_bar = ft.SnackBar(ft.Text("Аккаунт создан! Теперь войдите."))
             page.snack_bar.open = True
             page.update()
         except Exception as ex:
-            # Если ошибка (например, пароль слишком короткий или email занят)
-            page.snack_bar = ft.SnackBar(ft.Text("Ошибка регистрации. Возможно, email занят или пароль < 6 символов."))
+            page.snack_bar = ft.SnackBar(ft.Text("Ошибка: email занят или пароль < 6 символов."))
             page.snack_bar.open = True
             page.update()
 
-    # Кнопки входа
     btn_login = ft.Button("Войти", on_click=login_click, width=140)
     btn_register = ft.Button("Регистрация", on_click=register_click, width=140)
 
     # --- ЭКРАН ЧАТА ---
     def show_chat(user_email):
-        page.clean() # Очищаем экран от формы входа
-        page.vertical_alignment = ft.MainAxisAlignment.START # Выравниваем чат наверх
+        page.clean()
+        page.vertical_alignment = ft.MainAxisAlignment.START
 
-        # Отрезаем @gmail.com для красоты
         username = user_email.split("@")[0] 
 
         chat = ft.Column(auto_scroll=True, expand=True)
@@ -79,9 +73,8 @@ def main(page: ft.Page):
             text = new_message.value.strip()
             if not text:
                 return
-
             db.child("messages").push({
-                "user": username, # <-- Теперь отправляем имя пользователя!
+                "user": username,
                 "text": text,
                 "timestamp": datetime.datetime.now().isoformat()
             })
@@ -91,20 +84,30 @@ def main(page: ft.Page):
         send_button.on_click = send_click
 
         def on_message_added(message):
+            # Если пришло новое сообщение или вся история
             if message["event"] == "put" and message["data"] is not None:
                 data = message["data"]
-                chat.controls.append(ft.Text(f"{data['user']}: {data['text']}", size=16))
-                page.update()
+                try:
+                    # 1. Пришло ОДНО сообщение
+                    if "text" in data and "user" in data:
+                        chat.controls.append(ft.Text(f"{data['user']}: {data['text']}", size=16))
+                        chat.update()
+                    # 2. Пришла вся история при входе
+                    else:
+                        chat.controls.clear()
+                        for k, v in data.items():
+                            if isinstance(v, dict) and "text" in v:
+                                chat.controls.append(ft.Text(f"{v['user']}: {v['text']}", size=16))
+                        chat.update()
+                except Exception as ex:
+                    print("Ошибка обновления UI:", ex)
 
-        # Подписываемся на сообщения
-        db.child("messages").stream(on_message_added)
-
-        # Кнопка выхода
         def logout_click(e):
             page.clean()
-            main(page) # Возвращаем экран входа
+            main(page)
             page.update()
 
+        # Сначала добавляем элементы на экран
         page.add(
             ft.Row([
                 ft.Text("Общий чат", size=24, weight=ft.FontWeight.BOLD),
@@ -115,6 +118,9 @@ def main(page: ft.Page):
             ft.Row(controls=[new_message, send_button])
         )
         page.update()
+
+        # И ТОЛЬКО ПОСЛЕ этого запускаем прослушивание Firebase
+        db.child("messages").stream(on_message_added)
 
     # --- СБОРКА ЭКРАНА ВХОДА ---
     page.add(
