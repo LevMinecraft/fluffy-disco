@@ -97,14 +97,18 @@ def main(page: ft.Page):
         page.overlay.clear()
         page.vertical_alignment = ft.MainAxisAlignment.START
 
-        chat_list = ft.Column(auto_scroll=True, expand=True, spacing=10)
+        # Используем ListView для лучшей прокрутки
+        chat_list = ft.ListView(expand=True, spacing=10, auto_scroll=True)
         all_messages = []
+        seen_messages = set() # Защита от дублей
         
         new_message = ft.TextField(hint_text="Введите сообщение...", expand=True, on_submit=lambda e: send_click(e))
         send_button = ft.Button("Отправить")
 
         def create_bubble(data):
-            is_own = (data.get('email') == current_email)
+            # Проверяем, наше ли это сообщение (по email или по имени)
+            is_own = (data.get('email') == current_email) or (data.get('email') is None and data.get('user') == current_name)
+            
             try:
                 time_str = datetime.datetime.fromisoformat(data.get('timestamp', '')).strftime("%H:%M")
             except:
@@ -160,7 +164,8 @@ def main(page: ft.Page):
         pass_field = ft.TextField(label="Новый пароль", password=True, can_reveal_password=True)
         
         def close_settings(e):
-            page.close(settings_dialog)
+            settings_dialog.open = False
+            page.update()
 
         def save_settings(e):
             nonlocal current_name
@@ -186,7 +191,7 @@ def main(page: ft.Page):
                     page.snack_bar = ft.SnackBar(ft.Text("Ошибка пароля: минимум 6 символов"))
                     page.snack_bar.open = True
 
-            page.close(settings_dialog)
+            settings_dialog.open = False
             page.update()
 
         settings_dialog = ft.AlertDialog(
@@ -199,7 +204,11 @@ def main(page: ft.Page):
         )
 
         def open_settings(e):
-            page.open(settings_dialog)
+            # Возвращаем классический метод работы с диалогами
+            if settings_dialog not in page.overlay:
+                page.overlay.append(settings_dialog)
+            settings_dialog.open = True
+            page.update()
 
         def send_click(e):
             text = new_message.value.strip()
@@ -221,15 +230,24 @@ def main(page: ft.Page):
                 data = message["data"]
                 try:
                     if "text" in data:
-                        all_messages.append(data)
-                        chat_list.controls.append(create_bubble(data))
-                        chat_list.update()
+                        # Пришло одно новое сообщение
+                        msg_key = f"{data.get('timestamp')}_{data.get('text')}_{data.get('user')}"
+                        if msg_key not in seen_messages:
+                            seen_messages.add(msg_key)
+                            all_messages.append(data)
+                            chat_list.controls.append(create_bubble(data))
+                            chat_list.update()
                     else:
+                        # Пришла вся история
                         all_messages.clear()
+                        seen_messages.clear()
                         sorted_msgs = sorted(data.values(), key=lambda x: x.get('timestamp', ''))
                         for msg in sorted_msgs:
                             if isinstance(msg, dict) and "text" in msg:
-                                all_messages.append(msg)
+                                msg_key = f"{msg.get('timestamp')}_{msg.get('text')}_{msg.get('user')}"
+                                if msg_key not in seen_messages:
+                                    seen_messages.add(msg_key)
+                                    all_messages.append(msg)
                         refresh_chat_list()
                 except Exception as ex:
                     print("UI Error:", ex)
