@@ -27,20 +27,60 @@ db = firebase.database()
 # ==========================================
 def main(page: ft.Page):
     page.title = "Flet Messenger"
-    page.theme_mode = ft.ThemeMode.LIGHT
-    page.padding = 20
+    page.padding = 10
+    
+    # --- НАСТРОЙКА ТЕМ ---
+    # Темная: черно-синяя с оранжевым контуром
+    page.dark_theme = ft.Theme(
+        color_scheme=ft.ColorScheme(
+            primary="#FFA500",        # Оранжевый
+            secondary="#FF8C00",
+            surface="#0B132B",        # Темно-синий/черный
+            on_surface="white",
+        )
+    )
+    # Светлая: светло-серая с синими и фиолетовыми контурами
+    page.theme = ft.Theme(
+        color_scheme=ft.ColorScheme(
+            primary="#5A67D8",        # Синий
+            secondary="#9F7AEA",      # Светло-фиолетовый
+            surface="#F0F2F5",        # Светло-серый
+            on_surface="black",
+        )
+    )
+    page.theme_mode = ft.ThemeMode.DARK # По умолчанию темная
     page.vertical_alignment = ft.MainAxisAlignment.CENTER
+
+    # Переменные сессии
+    user_info = None
+    current_email = ""
+    current_uid = ""
+    current_name = ""
 
     # --- ЭКРАН АВТОРИЗАЦИИ ---
     email_input = ft.TextField(label="Email", width=300)
     pass_input = ft.TextField(label="Пароль", password=True, can_reveal_password=True, width=300)
     
     def login_click(e):
+        nonlocal user_info, current_email, current_uid, current_name
         try:
-            user = auth.sign_in_with_email_and_password(email_input.value, pass_input.value)
-            show_chat(user['email'])
+            user_info = auth.sign_in_with_email_and_password(email_input.value, pass_input.value)
+            current_email = user_info['email']
+            current_uid = user_info['localId']
+            
+            # Пытаемся получить имя из базы
+            try:
+                user_data = db.child("users").child(current_uid).get().val()
+                if user_data and "display_name" in user_data:
+                    current_name = user_data["display_name"]
+                else:
+                    current_name = current_email.split("@")[0]
+            except:
+                current_name = current_email.split("@")[0]
+
+            show_chat()
         except Exception as ex:
-            page.snack_bar = ft.SnackBar(ft.Text("Ошибка входа: Неверный email или пароль"))
+            page.snack_bar = ft.SnackBar(ft.Text("Ошибка: Неверный email или пароль"))
             page.snack_bar.open = True
             page.update()
 
@@ -55,26 +95,80 @@ def main(page: ft.Page):
             page.snack_bar.open = True
             page.update()
 
-    btn_login = ft.Button("Войти", on_click=login_click, width=140)
-    btn_register = ft.Button("Регистрация", on_click=register_click, width=140)
-
     # --- ЭКРАН ЧАТА ---
-    def show_chat(user_email):
+    def show_chat():
         page.clean()
         page.vertical_alignment = ft.MainAxisAlignment.START
 
-        username = user_email.split("@")[0] 
-
-        chat = ft.Column(auto_scroll=True, expand=True)
+        chat_list = ft.Column(auto_scroll=True, expand=True, spacing=10)
         new_message = ft.TextField(hint_text="Введите сообщение...", expand=True, on_submit=lambda e: send_click(e))
         send_button = ft.Button("Отправить")
+
+        # --- ДИАЛОГ НАСТРОЕК ---
+        def close_settings(e):
+            settings_dialog.open = False
+            page.update()
+
+        def save_settings(e):
+            nonlocal current_name
+            new_name = name_field.value.strip()
+            new_pass = pass_field.value.strip()
+            
+            if new_name:
+                try:
+                    db.child("users").child(current_uid).child("display_name").set(new_name)
+                    current_name = new_name
+                    name_field.value = ""
+                    page.snack_bar = ft.SnackBar(ft.Text("Имя обновлено!"))
+                    page.snack_bar.open = True
+                except Exception as ex:
+                    page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка имени: {ex}"))
+                    page.snack_bar.open = True
+
+            if new_pass:
+                try:
+                    auth.change_password(user_info['idToken'], new_pass)
+                    pass_field.value = ""
+                    page.snack_bar = ft.SnackBar(ft.Text("Пароль обновлен!"))
+                    page.snack_bar.open = True
+                except Exception as ex:
+                    page.snack_bar = ft.SnackBar(ft.Text("Ошибка пароля: минимум 6 символов"))
+                    page.snack_bar.open = True
+
+            settings_dialog.open = False
+            page.update()
+
+        name_field = ft.TextField(label="Новое имя", value=current_name)
+        pass_field = ft.TextField(label="Новый пароль", password=True, can_reveal_password=True)
+        
+        settings_dialog = ft.AlertDialog(
+            title=ft.Text("Настройки аккаунта"),
+            content=ft.Column([name_field, pass_field], tight=True, spacing=15),
+            actions=[
+                ft.TextButton("Отмена", on_click=close_settings),
+                ft.Button("Сохранить", on_click=save_settings)
+            ]
+        )
+
+        def open_settings(e):
+            page.overlay.append(settings_dialog)
+            settings_dialog.open = True
+            page.update()
+
+        # --- ПЕРЕКЛЮЧАТЕЛЬ ТЕМ ---
+        def toggle_theme(e):
+            page.theme_mode = ft.ThemeMode.LIGHT if page.theme_mode == ft.ThemeMode.DARK else ft.ThemeMode.DARK
+            page.update()
+
+        theme_icon = ft.Icons.LIGHT_MODE if page.theme_mode == ft.ThemeMode.DARK else ft.Icons.DARK_MODE
 
         def send_click(e):
             text = new_message.value.strip()
             if not text:
                 return
             db.child("messages").push({
-                "user": username,
+                "user": current_name,
+                "email": current_email,
                 "text": text,
                 "timestamp": datetime.datetime.now().isoformat()
             })
@@ -83,51 +177,83 @@ def main(page: ft.Page):
 
         send_button.on_click = send_click
 
+        # --- ОТРИСОВКА ПУЗЫРЕЙ ---
+        def create_bubble(data):
+            is_own = (data.get('email') == current_email)
+            try:
+                time_str = datetime.datetime.fromisoformat(data['timestamp']).strftime("%H:%M")
+            except:
+                time_str = ""
+
+            if page.theme_mode == ft.ThemeMode.DARK:
+                bg = "#FFA500" if is_own else "#1C2541"
+                txt_color = "black" if is_own else "white"
+                border = None if is_own else ft.border.all(1, "#FFA500")
+            else:
+                bg = "#5A67D8" if is_own else "white"
+                txt_color = "white" if is_own else "black"
+                border = ft.border.all(1, "#9F7AEA") if not is_own else None
+
+            bubble = ft.Container(
+                content=ft.Column([
+                    ft.Text(data['user'], size=12, weight=ft.FontWeight.BOLD, color=txt_color),
+                    ft.Text(data['text'], size=16, color=txt_color),
+                    ft.Text(time_str, size=10, color=txt_color, opacity=0.8)
+                ], spacing=2),
+                bgcolor=bg,
+                border=border,
+                border_radius=15,
+                padding=10
+            )
+            return ft.Row([bubble], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
+
         def on_message_added(message):
-            # Если пришло новое сообщение или вся история
             if message["event"] == "put" and message["data"] is not None:
                 data = message["data"]
                 try:
-                    # 1. Пришло ОДНО сообщение
-                    if "text" in data and "user" in data:
-                        chat.controls.append(ft.Text(f"{data['user']}: {data['text']}", size=16))
-                        chat.update()
-                    # 2. Пришла вся история при входе
+                    if "text" in data:
+                        chat_list.controls.append(create_bubble(data))
+                        chat_list.update()
                     else:
-                        chat.controls.clear()
-                        for k, v in data.items():
-                            if isinstance(v, dict) and "text" in v:
-                                chat.controls.append(ft.Text(f"{v['user']}: {v['text']}", size=16))
-                        chat.update()
+                        chat_list.controls.clear()
+                        sorted_msgs = sorted(data.values(), key=lambda x: x.get('timestamp', ''))
+                        for msg in sorted_msgs:
+                            if isinstance(msg, dict) and "text" in msg:
+                                chat_list.controls.append(create_bubble(msg))
+                        chat_list.update()
                 except Exception as ex:
-                    print("Ошибка обновления UI:", ex)
+                    print("UI Error:", ex)
 
         def logout_click(e):
             page.clean()
             main(page)
             page.update()
 
-        # Сначала добавляем элементы на экран
-        page.add(
+        # Верхняя панель
+        app_bar = ft.Row([
+            ft.Text(f"Чат ({current_name})", size=20, weight=ft.FontWeight.BOLD),
             ft.Row([
-                ft.Text("Общий чат", size=24, weight=ft.FontWeight.BOLD),
+                ft.IconButton(icon=theme_icon, on_click=toggle_theme, tooltip="Сменить тему"),
+                ft.IconButton(icon=ft.Icons.SETTINGS, on_click=open_settings, tooltip="Настройки"),
                 ft.IconButton(icon=ft.Icons.LOGOUT, on_click=logout_click, tooltip="Выйти")
-            ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-            ft.Divider(),
-            chat,
-            ft.Row(controls=[new_message, send_button])
-        )
+            ])
+        ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
+
+        page.add(app_bar, ft.Divider(), chat_list, ft.Row([new_message, send_button]))
         page.update()
 
-        # И ТОЛЬКО ПОСЛЕ этого запускаем прослушивание Firebase
         db.child("messages").stream(on_message_added)
 
     # --- СБОРКА ЭКРАНА ВХОДА ---
+    page.clean()
     page.add(
         ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD),
         email_input,
         pass_input,
-        ft.Row([btn_login, btn_register], alignment=ft.MainAxisAlignment.CENTER)
+        ft.Row([
+            ft.Button("Войти", on_click=login_click, width=140),
+            ft.Button("Регистрация", on_click=register_click, width=140)
+        ], alignment=ft.MainAxisAlignment.CENTER)
     )
 
 if __name__ == "__main__":
