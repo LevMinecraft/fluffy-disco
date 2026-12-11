@@ -47,9 +47,9 @@ def main(page: ft.Page):
     current_email = ""
     current_uid = ""
     current_name = ""
+    active_stream = None # Храним текущий поток Firebase
 
     # --- ЭКРАН АВТОРИЗАЦИИ ---
-    # Используем expand=True для полей, чтобы они растягивались на мобильных
     email_input = ft.TextField(label="Email", expand=True)
     pass_input = ft.TextField(label="Пароль", password=True, can_reveal_password=True, expand=True)
     
@@ -78,7 +78,6 @@ def main(page: ft.Page):
     def register_click(e):
         try:
             user = auth.create_user_with_email_and_password(email_input.value, pass_input.value)
-            # Сохраняем никнейм при регистрации (по умолчанию - часть email до @)
             default_name = email_input.value.split("@")[0]
             db.child("users").child(user['localId']).set({"display_name": default_name})
             
@@ -95,6 +94,11 @@ def main(page: ft.Page):
         search_input = ft.TextField(label="Введите никнейм", expand=True)
         results_list = ft.ListView(expand=True, spacing=10)
         
+        def start_dm(uid, name):
+            search_dialog.open = False
+            page.update()
+            show_chat(uid, name)
+
         def search_user(e):
             query = search_input.value.strip().lower()
             results_list.controls.clear()
@@ -106,17 +110,13 @@ def main(page: ft.Page):
                 if all_users:
                     for uid, data in all_users.items():
                         if uid == current_uid:
-                            continue # Себя не ищем
+                            continue
                         name = data.get("display_name", "").lower()
                         if query in name:
-                            # Добавляем кнопку для начала чата
                             results_list.controls.append(
                                 ft.ListTile(
                                     title=ft.Text(data.get("display_name", "Неизвестный")),
-                                    on_click=lambda e, u=uid, n=data.get("display_name"): (
-                                        page.close(search_dialog),
-                                        show_chat(u, n)
-                                    )
+                                    on_click=lambda e, u=uid, n=data.get("display_name"): start_dm(u, n)
                                 )
                             )
             except Exception as ex:
@@ -131,21 +131,24 @@ def main(page: ft.Page):
                 ft.Divider(),
                 results_list
             ], tight=True, width=300),
-            actions=[ft.TextButton("Отмена", on_click=lambda e: page.close(search_dialog))]
+            actions=[ft.TextButton("Закрыть", on_click=lambda e: (setattr(search_dialog, 'open', False), page.update()))]
         )
-        page.open(search_dialog)
+        
+        if search_dialog not in page.overlay:
+            page.overlay.append(search_dialog)
+        search_dialog.open = True
+        page.update()
 
     # --- ЭКРАН ЧАТА ---
     def show_chat(chat_id, chat_title):
+        nonlocal active_stream
         page.clean()
         page.overlay.clear()
         page.vertical_alignment = ft.MainAxisAlignment.START
 
-        # Определяем, куда обращаться в БД (общий чат или ЛС)
         if chat_id == "global":
             db_path = db.child("messages")
         else:
-            # Ключ для ЛС: сортируем UID, чтобы у обоих был одинаковый путь
             dm_key = "_".join(sorted([current_uid, chat_id]))
             db_path = db.child("dms").child(dm_key).child("messages")
 
@@ -180,14 +183,14 @@ def main(page: ft.Page):
                 ], spacing=2),
                 bgcolor=bg, border=border, border_radius=15, padding=10
             )
-            # Ограничиваем ширину пузыря, чтобы на планшетах он не растягивался на весь экран
             return ft.Row([bubble], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
 
         def refresh_chat_list():
             chat_list.controls.clear()
             for msg in all_messages:
                 chat_list.controls.append(create_bubble(msg))
-            chat_list.update()
+            if chat_list.page:
+                chat_list.update()
 
         theme_btn = ft.IconButton(
             icon=ft.Icons.LIGHT_MODE if page.theme_mode == ft.ThemeMode.DARK else ft.Icons.DARK_MODE
@@ -255,7 +258,6 @@ def main(page: ft.Page):
             settings_dialog.open = True
             page.update()
 
-        # --- ОТПРАВКА ---
         def send_click(e):
             text = new_message.value.strip()
             if not text:
@@ -271,7 +273,6 @@ def main(page: ft.Page):
 
         send_button.on_click = send_click
 
-        # --- ПОЛУЧЕНИЕ ---
         def on_message_added(message):
             if message["event"] == "put" and message["data"] is not None:
                 data = message["data"]
@@ -282,7 +283,8 @@ def main(page: ft.Page):
                             seen_messages.add(msg_key)
                             all_messages.append(data)
                             chat_list.controls.append(create_bubble(data))
-                            chat_list.update()
+                            if chat_list.page:
+                                chat_list.update()
                     else:
                         all_messages.clear()
                         seen_messages.clear()
@@ -298,13 +300,14 @@ def main(page: ft.Page):
                     print("UI Error:", ex)
 
         def logout_click(e):
+            if active_stream:
+                try: active_stream.close()
+                except: pass
             page.clean()
             page.overlay.clear()
             main(page)
             page.update()
 
-        # --- ВЕРХНЯЯ ПАНЕЛЬ ---
-        # Если мы в ЛС, показываем кнопку "Назад" в общий чат
         leading_icon = ft.IconButton(
             icon=ft.Icons.ARROW_BACK, 
             on_click=lambda e: show_chat("global", "Общий чат"),
@@ -322,7 +325,6 @@ def main(page: ft.Page):
             ])
         ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
 
-        # Обернули всё в SafeArea, чтобы на телефонах с "челкой" ничего не обрезалось
         page.add(
             ft.SafeArea(
                 ft.Column([
@@ -335,13 +337,14 @@ def main(page: ft.Page):
         )
         page.update()
 
-        # ВАЖНО: Отписываемся от старого потока при смене чата (чтобы не было утечек памяти)
-        try:
-            if hasattr(page, 'current_stream'):
-                page.current_stream.close()
-        except: pass
+        # --- БЕЗОПАСНОЕ ПЕРЕКЛЮЧЕНИЕ ПОТОКОВ ---
+        if active_stream:
+            try:
+                active_stream.close()
+            except:
+                pass
         
-        page.current_stream = db_path.stream(on_message_added)
+        active_stream = db_path.stream(on_message_added)
 
     # --- СБОРКА ЭКРАНА ВХОДА ---
     page.clean()
