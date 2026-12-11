@@ -8,6 +8,12 @@ workflows:
       vars:
         FLET_CLI_NO_RICH_OUTPUT: "1"
         PYTHONUTF8: "1"
+    cache:
+      cache_paths:
+        - $HOME/.gradle/caches
+        - $HOME/.pub-cache
+        - $HOME/.cache/pip
+        - $HOME/.flet
     scripts:
       - name: Install Flet
         script: |
@@ -17,6 +23,6 @@ workflows:
       
       - name: Build APK
         script: |
-          flet build apk --yes
+          flet build apk --yes --arch arm64
     artifacts:
       - build/apk/*.apk
