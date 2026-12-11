@@ -23,6 +23,6 @@ workflows:
       
       - name: Build APK
         script: |
-          flet build apk --yes --arch arm64
+          flet build apk --yes --arch arm64-v8a
     artifacts:
       - build/apk/*.apk
