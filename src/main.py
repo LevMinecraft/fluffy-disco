@@ -106,7 +106,7 @@ def main(page: ft.Page):
         def create_bubble(data):
             is_own = (data.get('email') == current_email)
             try:
-                time_str = datetime.datetime.fromisoformat(data['timestamp']).strftime("%H:%M")
+                time_str = datetime.datetime.fromisoformat(data.get('timestamp', '')).strftime("%H:%M")
             except:
                 time_str = ""
 
@@ -121,8 +121,8 @@ def main(page: ft.Page):
 
             bubble = ft.Container(
                 content=ft.Column([
-                    ft.Text(data['user'], size=12, weight=ft.FontWeight.BOLD, color=txt_color),
-                    ft.Text(data['text'], size=16, color=txt_color),
+                    ft.Text(data.get('user', 'Гость'), size=12, weight=ft.FontWeight.BOLD, color=txt_color),
+                    ft.Text(data.get('text', ''), size=16, color=txt_color),
                     ft.Text(time_str, size=10, color=txt_color, opacity=0.8)
                 ], spacing=2),
                 bgcolor=bg,
