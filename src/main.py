@@ -43,51 +43,91 @@ def main(page: ft.Page):
     page.theme_mode = ft.ThemeMode.DARK
     page.vertical_alignment = ft.MainAxisAlignment.CENTER
 
+    # Глобальные переменные состояния
     user_info = None
     current_email = ""
     current_uid = ""
     current_name = ""
-    active_stream = None # Храним текущий поток Firebase
+    active_stream = None
+    page.is_maintenance = False
+
+    # --- ЭКРАН ТЕХНИЧЕСКИХ РАБОТ ---
+    def show_maintenance():
+        page.is_maintenance = True
+        page.clean()
+        page.overlay.clear()
+        
+        page.add(
+            ft.SafeArea(
+                ft.Column([
+                    ft.Text("🛠️", size=80),
+                    ft.Text("Технические работы.", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
+                    ft.Text("Скоро все починим!", size=20, text_align=ft.TextAlign.CENTER),
+                ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER, expand=True)
+            )
+        )
+        page.update()
 
     # --- ЭКРАН АВТОРИЗАЦИИ ---
-    email_input = ft.TextField(label="Email", expand=True)
-    pass_input = ft.TextField(label="Пароль", password=True, can_reveal_password=True, expand=True)
-    
-    def login_click(e):
-        nonlocal user_info, current_email, current_uid, current_name
-        try:
-            user_info = auth.sign_in_with_email_and_password(email_input.value, pass_input.value)
-            current_email = user_info['email']
-            current_uid = user_info['localId']
-            
+    def show_login():
+        page.is_maintenance = False
+        page.clean()
+        page.overlay.clear()
+        page.vertical_alignment = ft.MainAxisAlignment.CENTER
+
+        email_input = ft.TextField(label="Email", expand=True)
+        pass_input = ft.TextField(label="Пароль", password=True, can_reveal_password=True, expand=True)
+        
+        def login_click(e):
+            nonlocal user_info, current_email, current_uid, current_name
             try:
-                user_data = db.child("users").child(current_uid).get().val()
-                if user_data and "display_name" in user_data:
-                    current_name = user_data["display_name"]
-                else:
+                user_info = auth.sign_in_with_email_and_password(email_input.value, pass_input.value)
+                current_email = user_info['email']
+                current_uid = user_info['localId']
+                
+                try:
+                    user_data = db.child("users").child(current_uid).get().val()
+                    if user_data and "display_name" in user_data:
+                        current_name = user_data["display_name"]
+                    else:
+                        current_name = current_email.split("@")[0]
+                except:
                     current_name = current_email.split("@")[0]
-            except:
-                current_name = current_email.split("@")[0]
 
-            show_chat("global", "Общий чат")
-        except Exception as ex:
-            page.snack_bar = ft.SnackBar(ft.Text("Ошибка: Неверный email или пароль"))
-            page.snack_bar.open = True
-            page.update()
+                show_chat("global", "Общий чат")
+            except Exception as ex:
+                page.snack_bar = ft.SnackBar(ft.Text("Ошибка: Неверный email или пароль"))
+                page.snack_bar.open = True
+                page.update()
 
-    def register_click(e):
-        try:
-            user = auth.create_user_with_email_and_password(email_input.value, pass_input.value)
-            default_name = email_input.value.split("@")[0]
-            db.child("users").child(user['localId']).set({"display_name": default_name})
-            
-            page.snack_bar = ft.SnackBar(ft.Text("Аккаунт создан! Теперь войдите."))
-            page.snack_bar.open = True
-            page.update()
-        except Exception as ex:
-            page.snack_bar = ft.SnackBar(ft.Text("Ошибка: email занят или пароль < 6 символов."))
-            page.snack_bar.open = True
-            page.update()
+        def register_click(e):
+            try:
+                user = auth.create_user_with_email_and_password(email_input.value, pass_input.value)
+                default_name = email_input.value.split("@")[0]
+                db.child("users").child(user['localId']).set({"display_name": default_name})
+                
+                page.snack_bar = ft.SnackBar(ft.Text("Аккаунт создан! Теперь войдите."))
+                page.snack_bar.open = True
+                page.update()
+            except Exception as ex:
+                page.snack_bar = ft.SnackBar(ft.Text("Ошибка: email занят или пароль < 6 символов."))
+                page.snack_bar.open = True
+                page.update()
+
+        page.add(
+            ft.SafeArea(
+                ft.Column([
+                    ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
+                    email_input,
+                    pass_input,
+                    ft.Row([
+                        ft.Button("Войти", on_click=login_click, expand=True),
+                        ft.Button("Регистрация", on_click=register_click, expand=True)
+                    ], alignment=ft.MainAxisAlignment.CENTER)
+                ], alignment=ft.MainAxisAlignment.CENTER, expand=True)
+            )
+        )
+        page.update()
 
     # --- ПОИСК ПОЛЬЗОВАТЕЛЕЙ (ДЛЯ ЛС) ---
     def open_search_dialog(e):
@@ -303,10 +343,7 @@ def main(page: ft.Page):
             if active_stream:
                 try: active_stream.close()
                 except: pass
-            page.clean()
-            page.overlay.clear()
-            main(page)
-            page.update()
+            show_login()
 
         leading_icon = ft.IconButton(
             icon=ft.Icons.ARROW_BACK, 
@@ -337,7 +374,6 @@ def main(page: ft.Page):
         )
         page.update()
 
-        # --- БЕЗОПАСНОЕ ПЕРЕКЛЮЧЕНИЕ ПОТОКОВ ---
         if active_stream:
             try:
                 active_stream.close()
@@ -346,21 +382,35 @@ def main(page: ft.Page):
         
         active_stream = db_path.stream(on_message_added)
 
-    # --- СБОРКА ЭКРАНА ВХОДА ---
-    page.clean()
-    page.add(
-        ft.SafeArea(
-            ft.Column([
-                ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
-                email_input,
-                pass_input,
-                ft.Row([
-                    ft.Button("Войти", on_click=login_click, expand=True),
-                    ft.Button("Регистрация", on_click=register_click, expand=True)
-                ], alignment=ft.MainAxisAlignment.CENTER)
-            ], alignment=ft.MainAxisAlignment.CENTER, expand=True)
-        )
-    )
+    # --- ПРОВЕРКА РЕЖИМА ТЕХРАБОТ ---
+    def check_maintenance(message=None):
+        if message:
+            # Вызывается при изменении в базе
+            val = message["data"]
+        else:
+            # Вызывается при старте
+            try:
+                val = db.child("settings").child("maintenance").get().val()
+            except:
+                val = 0
+
+        if val == 1 or val == "1":
+            if not page.is_maintenance:
+                if active_stream:
+                    try: active_stream.close()
+                    except: pass
+                show_maintenance()
+        else:
+            if page.is_maintenance:
+                show_login()
+            elif message is None:
+                show_login() # Первичный запуск
+
+    # Запускаем проверку при старте
+    check_maintenance()
+
+    # И слушаем изменения в реальном времени
+    db.child("settings").child("maintenance").stream(check_maintenance)
 
 if __name__ == "__main__":
     ft.run(main)
