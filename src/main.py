@@ -94,16 +94,15 @@ def main(page: ft.Page):
     # --- ЭКРАН ЧАТА ---
     def show_chat():
         page.clean()
-        page.overlay.clear() # Очищаем старые диалоги, чтобы они не накладывались
+        page.overlay.clear()
         page.vertical_alignment = ft.MainAxisAlignment.START
 
         chat_list = ft.Column(auto_scroll=True, expand=True, spacing=10)
-        all_messages = [] # Хранилище всех сообщений для перерисовки
+        all_messages = []
         
         new_message = ft.TextField(hint_text="Введите сообщение...", expand=True, on_submit=lambda e: send_click(e))
         send_button = ft.Button("Отправить")
 
-        # --- ФУНКЦИЯ СОЗДАНИЯ ПУЗЫРЯ ---
         def create_bubble(data):
             is_own = (data.get('email') == current_email)
             try:
@@ -111,15 +110,14 @@ def main(page: ft.Page):
             except:
                 time_str = ""
 
-            # Цвета в зависимости от темы
             if page.theme_mode == ft.ThemeMode.DARK:
                 bg = "#FFA500" if is_own else "#1C2541"
                 txt_color = "black" if is_own else "white"
-                border = None if is_own else ft.border.all(1, "#FFA500")
+                border = None if is_own else ft.Border.all(1, "#FFA500")
             else:
                 bg = "#5A67D8" if is_own else "white"
                 txt_color = "white" if is_own else "black"
-                border = ft.border.all(1, "#9F7AEA") if not is_own else None
+                border = ft.Border.all(1, "#9F7AEA") if not is_own else None
 
             bubble = ft.Container(
                 content=ft.Column([
@@ -134,14 +132,12 @@ def main(page: ft.Page):
             )
             return ft.Row([bubble], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
 
-        # --- ПЕРЕРИСОВКА ВСЕХ СООБЩЕНИЙ ---
         def refresh_chat_list():
             chat_list.controls.clear()
             for msg in all_messages:
                 chat_list.controls.append(create_bubble(msg))
             chat_list.update()
 
-        # --- ПЕРЕКЛЮЧАТЕЛЬ ТЕМ ---
         theme_btn = ft.IconButton(
             icon=ft.Icons.LIGHT_MODE if page.theme_mode == ft.ThemeMode.DARK else ft.Icons.DARK_MODE,
             tooltip="Сменить тему"
@@ -156,11 +152,10 @@ def main(page: ft.Page):
                 theme_btn.icon = ft.Icons.LIGHT_MODE
             
             page.update()
-            refresh_chat_list() # Перерисовываем пузыри под новую тему
+            refresh_chat_list()
 
         theme_btn.on_click = toggle_theme
 
-        # --- НАСТРОЙКИ АККАУНТА ---
         name_field = ft.TextField(label="Новое имя", value=current_name)
         pass_field = ft.TextField(label="Новый пароль", password=True, can_reveal_password=True)
         
@@ -206,7 +201,6 @@ def main(page: ft.Page):
         def open_settings(e):
             page.open(settings_dialog)
 
-        # --- ОТПРАВКА СООБЩЕНИЙ ---
         def send_click(e):
             text = new_message.value.strip()
             if not text:
@@ -222,18 +216,15 @@ def main(page: ft.Page):
 
         send_button.on_click = send_click
 
-        # --- ПОЛУЧЕНИЕ СООБЩЕНИЙ ---
         def on_message_added(message):
             if message["event"] == "put" and message["data"] is not None:
                 data = message["data"]
                 try:
                     if "text" in data:
-                        # Пришло одно новое сообщение
                         all_messages.append(data)
                         chat_list.controls.append(create_bubble(data))
                         chat_list.update()
                     else:
-                        # Пришла вся история при входе
                         all_messages.clear()
                         sorted_msgs = sorted(data.values(), key=lambda x: x.get('timestamp', ''))
                         for msg in sorted_msgs:
@@ -249,7 +240,6 @@ def main(page: ft.Page):
             main(page)
             page.update()
 
-        # Верхняя панель
         app_bar = ft.Row([
             ft.Text(f"Чат ({current_name})", size=20, weight=ft.FontWeight.BOLD),
             ft.Row([
