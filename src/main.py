@@ -5,6 +5,7 @@ import flet as ft
 import datetime
 import pyrebase
 import json
+import asyncio
 
 # ==========================================
 # 1. НАСТРОЙКА FIREBASE И ВЕРСИЙ
@@ -79,7 +80,7 @@ def main(page: ft.Page):
     current_email = ""
     current_uid = ""
     current_name = ""
-    active_stream = None
+    active_chat_id = None # Для остановки фоновых задач
 
     # --- ЭКРАН ТЕХНИЧЕСКИХ РАБОТ ---
     def show_maintenance():
@@ -117,9 +118,9 @@ def main(page: ft.Page):
                     content=ft.Column([
                         ft.Text("⚠️", size=80),
                         ft.Text("Версия устарела", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
-                        ft.Text("Пожалуйста, установите обновление, чтобы продолжить.", text_align=ft.TextAlign.CENTER, size=16),
+                        ft.Text("Пожалуйста, обновите страницу (Ctrl+F5), чтобы загрузить новую версию.", text_align=ft.TextAlign.CENTER, size=16),
                         ft.Container(height=20),
-                        ft.Button("Скачать обновление", on_click=lambda e: page.launch_url(url), width=250, height=50)
+                        ft.Button("Обновить", on_click=lambda e: page.launch_url(url), width=250, height=50)
                     ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                     alignment=ft.Alignment.CENTER,
                     expand=True
@@ -202,7 +203,6 @@ def main(page: ft.Page):
         search_input = ft.TextField(label="Введите никнейм", width=250)
         results_list = ft.Column(spacing=5, scroll=ft.ScrollMode.AUTO, visible=False)
         
-        # ИСПРАВЛЕНИЕ: Выносим закрытие в отдельную функцию
         def close_search(e):
             search_dialog.open = False
             page.update()
@@ -255,7 +255,6 @@ def main(page: ft.Page):
                     search_input,
                     ft.Row([
                         ft.Button("Найти", on_click=search_user, width=110),
-                        # ИСПРАВЛЕНИЕ: Используем новую функцию
                         ft.TextButton("Закрыть", on_click=close_search)
                     ], alignment=ft.MainAxisAlignment.CENTER),
                     ft.Container(
@@ -273,9 +272,40 @@ def main(page: ft.Page):
         search_dialog.open = True
         page.update()
 
+    # --- АСИНХРОННЫЙ ЦИКЛ ОПРОСА БАЗЫ (ВМЕСТО STREAM) ---
+    async def poll_messages(chat_id, db_path, chat_list, all_messages, seen_messages, create_bubble_func):
+        nonlocal active_chat_id
+        while active_chat_id == chat_id:
+            try:
+                data = db_path.get().val()
+                if data:
+                    # Если пришла пачка сообщений (история)
+                    if isinstance(data, dict) and "text" not in data:
+                        all_messages.clear()
+                        seen_messages.clear()
+                        sorted_msgs = sorted(data.values(), key=lambda x: x.get('timestamp', ''))
+                        for msg in sorted_msgs:
+                            if isinstance(msg, dict) and "text" in msg:
+                                msg_key = f"{msg.get('timestamp')}_{msg.get('text')}_{msg.get('user')}"
+                                if msg_key not in seen_messages:
+                                    seen_messages.add(msg_key)
+                                    all_messages.append(msg)
+                        chat_list.controls.clear()
+                        for msg in all_messages:
+                            chat_list.controls.append(create_bubble_func(msg))
+                        if chat_list.page:
+                            chat_list.update()
+            except Exception as e:
+                print("Poll error:", e)
+            
+            # Ждем 2 секунды перед следующим запросом
+            await asyncio.sleep(2)
+
     # --- ЭКРАН ЧАТА ---
     def show_chat(chat_id, chat_title):
-        nonlocal active_stream
+        nonlocal active_chat_id
+        active_chat_id = chat_id # Отмечаем текущий активный чат
+        
         page.clean()
         page.overlay.clear()
         page.vertical_alignment = ft.MainAxisAlignment.START
@@ -408,36 +438,9 @@ def main(page: ft.Page):
 
         send_button.on_click = send_click
 
-        def on_message_added(message):
-            if message["event"] == "put" and message["data"] is not None:
-                data = message["data"]
-                try:
-                    if "text" in data:
-                        msg_key = f"{data.get('timestamp')}_{data.get('text')}_{data.get('user')}"
-                        if msg_key not in seen_messages:
-                            seen_messages.add(msg_key)
-                            all_messages.append(data)
-                            chat_list.controls.append(create_bubble(data))
-                            if chat_list.page:
-                                chat_list.update()
-                    else:
-                        all_messages.clear()
-                        seen_messages.clear()
-                        sorted_msgs = sorted(data.values(), key=lambda x: x.get('timestamp', ''))
-                        for msg in sorted_msgs:
-                            if isinstance(msg, dict) and "text" in msg:
-                                msg_key = f"{msg.get('timestamp')}_{msg.get('text')}_{msg.get('user')}"
-                                if msg_key not in seen_messages:
-                                    seen_messages.add(msg_key)
-                                    all_messages.append(msg)
-                        refresh_chat_list()
-                except Exception as ex:
-                    print("UI Error:", ex)
-
         def logout_click(e):
-            if active_stream:
-                try: active_stream.close()
-                except: pass
+            nonlocal active_chat_id
+            active_chat_id = None # Останавливаем цикл
             show_login()
 
         leading_icon = ft.IconButton(
@@ -470,15 +473,15 @@ def main(page: ft.Page):
         )
         page.update()
 
-        if active_stream:
-            try: active_stream.close()
-            except: pass
-        
+        # Определяем путь к базе
         if chat_id == "global":
-            active_stream = db.child("messages").stream(on_message_added)
+            db_path = db.child("messages")
         else:
             dm_key = "_".join(sorted([current_uid, chat_id]))
-            active_stream = db.child("dms").child(dm_key).child("messages").stream(on_messge_added)
+            db_path = db.child("dms").child(dm_key).child("messages")
+
+        # Запускаем асинхронный цикл опроса
+        page.run_task(poll_messages, chat_id, db_path, chat_list, all_messages, seen_messages, create_bubble)
 
     # --- ПРОВЕРКА ОБНОВЛЕНИЙ И ТЕХРАБОТ ---
     def check_app_status(message=None):
@@ -517,7 +520,6 @@ def main(page: ft.Page):
                 show_login()
 
     check_app_status()
-    db.child("settings").child("maintenance").stream(check_app_status)
 
 if __name__ == "__main__":
     ft.run(main)
