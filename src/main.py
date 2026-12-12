@@ -105,8 +105,8 @@ def main(page: ft.Page):
             page.clean(); page.padding = 0
             
             sidebar = ft.Column(spacing=0)
-            # На мобильном ширина 0, чтобы выезжать
-            sidebar_container = ft.Container(content=sidebar, width=0, animate=ft.animation.Animation(300, ft.AnimationCurve.EASE_IN_OUT), bgcolor=ft.Colors.SURFACE_VARIANT)
+            # Убрали анимацию, чтобы не было ошибки ft.animation
+            sidebar_container = ft.Container(content=sidebar, width=0, bgcolor=ft.Colors.SURFACE_VARIANT)
             
             def toggle_sidebar(e):
                 sidebar_container.width = 260 if sidebar_container.width == 0 else 0

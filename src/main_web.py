@@ -142,11 +142,8 @@ def main(page: ft.Page):
         try:
             page.clean(); page.padding = 0
             
-            # Контейнер для боковой панели фиксированной ширины
             sidebar = ft.Column(spacing=0)
             sidebar_container = ft.Container(content=sidebar, width=260, bgcolor=ft.Colors.SURFACE_VARIANT)
-            
-            # Контейнер для чата, занимает всё оставшееся место
             chat_area = ft.Container(expand=True)
             
             active_chat_title = ft.Text("Общий чат", size=18, weight=ft.FontWeight.BOLD, expand=True)
