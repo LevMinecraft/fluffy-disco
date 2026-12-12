@@ -4,6 +4,7 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 import flet as ft
 import datetime
 import pyrebase
+import json
 
 # ==========================================
 # 1. НАСТРОЙКА FIREBASE И ВЕРСИЙ
@@ -34,6 +35,29 @@ try:
         })
 except:
     pass
+
+# --- ФУНКЦИЯ ДЛЯ РАСШИФРОВКИ ОШИБОК FIREBASE ---
+def parse_firebase_error(ex):
+    try:
+        # Пытаемся достать JSON с ошибкой из ответа Firebase
+        error_json = json.loads(ex.args[1])
+        error_msg = error_json['error']['message']
+        
+        # Переводим коды ошибок на русский
+        translations = {
+            "EMAIL_NOT_FOUND": "Пользователь с таким email не найден.",
+            "INVALID_PASSWORD": "Неверный пароль.",
+            "INVALID_LOGIN_CREDENTIALS": "Неверный email или пароль.",
+            "EMAIL_EXISTS": "Этот email уже зарегистрирован.",
+            "WEAK_PASSWORD": "Пароль слишком короткий (минимум 6 символов).",
+            "INVALID_EMAIL": "Некорректный формат email.",
+            "TOO_MANY_ATTEMPTS_TRY_LATER": "Слишком много попыток. Попробуйте позже.",
+            "MISSING_PASSWORD": "Введите пароль."
+        }
+        return translations.get(error_msg, f"Ошибка: {error_msg}")
+    except:
+        # Если не удалось распарсить, показываем общую ошибку
+        return "Ошибка сети или неверные данные. Проверьте подключение."
 
 # ==========================================
 # 2. ИНТЕРФЕЙС (FLET)
@@ -134,7 +158,9 @@ def main(page: ft.Page):
 
                 show_chat("global", "Общий чат")
             except Exception as ex:
-                page.snack_bar = ft.SnackBar(ft.Text("Ошибка: Неверный email или пароль"))
+                # Показываем понятную ошибку внизу экрана
+                err_msg = parse_firebase_error(ex)
+                page.snack_bar = ft.SnackBar(ft.Text(err_msg))
                 page.snack_bar.open = True
                 page.update()
 
@@ -147,7 +173,9 @@ def main(page: ft.Page):
                 page.snack_bar.open = True
                 page.update()
             except Exception as ex:
-                page.snack_bar = ft.SnackBar(ft.Text("Ошибка: email занят или пароль < 6 символов."))
+                # Показываем понятную ошибку внизу экрана
+                err_msg = parse_firebase_error(ex)
+                page.snack_bar = ft.SnackBar(ft.Text(err_msg))
                 page.snack_bar.open = True
                 page.update()
 
@@ -174,11 +202,9 @@ def main(page: ft.Page):
         )
         page.update()
 
-    # --- ПОИСК ПОЛЬЗОВАТЕЛЕЙ (ДИНАМИЧЕСКИЙ РАЗМЕР) ---
+    # --- ПОИСК ПОЛЬЗОВАТЕЛЕЙ ---
     def open_search_dialog(e):
         search_input = ft.TextField(label="Введите никнейм", width=250)
-        
-        # Используем Column вместо ListView, изначально скрыт
         results_list = ft.Column(spacing=5, scroll=ft.ScrollMode.AUTO, visible=False)
         
         def close_search(e):
@@ -235,7 +261,6 @@ def main(page: ft.Page):
                         ft.Button("Найти", on_click=search_user, width=110),
                         ft.TextButton("Закрыть", on_click=close_search)
                     ], alignment=ft.MainAxisAlignment.CENTER),
-                    # Обертка для результатов, которая не занимает место, пока скрыта
                     ft.Container(
                         content=results_list,
                         padding=ft.Padding.only(top=10)
@@ -476,7 +501,7 @@ def main(page: ft.Page):
                 if diff >= 3:
                     show_outdated()
                     return
-                elif diff > 0 and message is None and apk_url:
+               elif diff > 0 and message is None and apk_url:
                     page.snack_bar = ft.SnackBar(
                         content=ft.Row([
                             ft.Text("Доступна новая версия!"),
