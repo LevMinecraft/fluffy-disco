@@ -21,13 +21,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
       - name: Build Web
-        id: build
-        uses: flet-dev/flet-build-action@v1
-        with:
-          target: web
-          runner-python-version: "3.12"
-          build-args: "--base-url /fluffy-disco/"
+        run: |
+          pip install flet[all] pyrebase4 cryptography pycryptodome
+          flet build web --base-url /fluffy-disco/ --route-url-strategy hash
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
