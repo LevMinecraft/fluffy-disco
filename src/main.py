@@ -114,7 +114,6 @@ def main(page: ft.Page):
         page.clean()
         page.overlay.clear()
 
-        # Убираем expand=True, задаем фиксированную ширину
         email_input = ft.TextField(label="Email", width=300)
         pass_input = ft.TextField(label="Пароль", password=True, can_reveal_password=True, width=300)
         
@@ -153,7 +152,6 @@ def main(page: ft.Page):
                 page.snack_bar.open = True
                 page.update()
 
-        # Оборачиваем в Container с alignment=center
         page.add(
             ft.SafeArea(
                 ft.Container(
@@ -177,11 +175,15 @@ def main(page: ft.Page):
         )
         page.update()
 
-    # --- ПОИСК ПОЛЬЗОВАТЕЛЕЙ ---
+    # --- ПОИСК ПОЛЬЗОВАТЕЛЕЙ (ИСПРАВЛЕННЫЙ) ---
     def open_search_dialog(e):
-        search_input = ft.TextField(label="Введите никнейм", expand=True)
-        results_list = ft.ListView(expand=True, spacing=10, height=150)
+        search_input = ft.TextField(label="Введите никнейм", width=250)
+        results_list = ft.ListView(spacing=10, height=150) # Убрали expand=True
         
+        def close_search(e):
+            search_dialog.open = False
+            page.update()
+
         def start_dm(uid, name):
             search_dialog.open = False
             page.update()
@@ -211,17 +213,20 @@ def main(page: ft.Page):
             page.update()
 
         search_dialog = ft.AlertDialog(
-            title=ft.Text("Найти собеседника"),
+            title=ft.Text("Найти собеседника", size=18, text_align=ft.TextAlign.CENTER),
             content=ft.Container(
                 content=ft.Column([
                     search_input,
-                    ft.Button("Найти", on_click=search_user),
+                    ft.Row([
+                        ft.Button("Найти", on_click=search_user, width=110),
+                        ft.TextButton("Закрыть", on_click=close_search)
+                    ], alignment=ft.MainAxisAlignment.CENTER),
                     ft.Divider(height=1),
                     results_list
-                ], tight=True),
+                ], tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                 width=280
             ),
-            actions=[ft.TextButton("Закрыть", on_click=lambda e: (setattr(search_dialog, 'open', False), page.update()))]
+            content_padding=ft.padding.all(15) # Уменьшаем внутренние отступы диалога
         )
         
         if search_dialog not in page.overlay:
