@@ -26,7 +26,7 @@ jobs:
 
       - name: Build Web
         run: |
-          pip install flet[all] pyrebase4 cryptography pycryptodome
+          pip install flet[all] pyrebase4 cryptography pycryptodome pyodide-http
           flet build web --yes --base-url /fluffy-disco/ --route-url-strategy hash
 
       - name: Upload artifact

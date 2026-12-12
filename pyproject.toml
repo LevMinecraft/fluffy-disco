@@ -5,6 +5,7 @@ dependencies = [
     "flet",
     "pyrebase4",
     "cryptography",
+    "pyodide-http",
     "pycryptodome"
 ]
 [tool.flet]

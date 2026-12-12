@@ -1,3 +1,11 @@
+import sys
+if sys.platform == "emscripten":
+    try:
+        import pyodide_http
+        pyodide_http.patch_all()
+    except ImportError:
+        pass
+
 import warnings
 warnings.filterwarnings("ignore", category=FutureWarning)
 
@@ -15,7 +23,7 @@ CURRENT_VERSION = 1
 config = {
     "apiKey": "AIzaSyB4Ari33PZQhU0DUFU_yiqzFc5VwGnmbTI",
     "authDomain": "messenger-8b3b0.firebaseapp.com",
-    "databaseURL": "wss://messenger-8b3b0-default-rtdb.europe-west1.firebasedatabase.app",
+    "databaseURL": "https://messenger-8b3b0-default-rtdb.europe-west1.firebasedatabase.app",
     "projectId": "messenger-8b3b0",
     "storageBucket": "messenger-8b3b0.firebasestorage.app",
     "messagingSenderId": "925229645716",
