@@ -4,7 +4,6 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 import flet as ft
 import datetime
 import asyncio
-import json
 import requests
 
 API_KEY = "AIzaSyB4Ari33PZQhU0DUFU_yiqzFc5VwGnmbTI"
@@ -21,7 +20,6 @@ def main(page: ft.Page):
     user_info, current_email, current_uid, current_name, active_chat_id = None, "", "", "", None
     is_maintenance = False
 
-    # В мобильной версии используем синхронные запросы (через фоновые потоки, чтобы не вешать UI)
     def post_req(url, data): return requests.post(url, json=data)
     def get_req(url): return requests.get(url)
     def put_req(url, data): return requests.put(url, json=data)
@@ -41,8 +39,8 @@ def main(page: ft.Page):
         email_input = ft.TextField(label="Email")
         pass_input = ft.TextField(label="Пароль", password=True, can_reveal_password=True)
         loading_ring = ft.ProgressRing(visible=False, width=40, height=40)
-        btn_login = ft.Button("Войти", height=45)
-        btn_register = ft.Button("Регистрация", height=45)
+        btn_login = ft.Button("Войти", width=140, height=45)
+        btn_register = ft.Button("Регистрация", width=140, height=45)
         error_banner = ft.Container(content=ft.Text(error_msg if error_msg else "", color=ft.Colors.WHITE, size=14), bgcolor=ft.Colors.RED_400, padding=10, border_radius=8, visible=bool(error_msg))
 
         def show_error(msg):
@@ -86,7 +84,7 @@ def main(page: ft.Page):
         btn_login.on_click = lambda e: (loading_ring.update(), page.run_task(do_login, e))
         btn_register.on_click = lambda e: (loading_ring.update(), page.run_task(do_register, e))
 
-        page.add(ft.SafeArea(ft.Container(content=ft.Column([ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD), ft.Container(height=20), email_input, pass_input, error_banner, ft.Container(height=10), ft.Row([btn_login, btn_register]), ft.Container(height=20), loading_ring], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER), alignment=ft.Alignment.CENTER, expand=True), expand=True))
+        page.add(ft.SafeArea(ft.Container(content=ft.Column([ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD), ft.Container(height=20), email_input, pass_input, error_banner, ft.Container(height=10), ft.Row([btn_login, btn_register], alignment=ft.MainAxisAlignment.CENTER, spacing=10), ft.Container(height=20), loading_ring], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER), alignment=ft.Alignment.CENTER, expand=True), expand=True))
         page.update()
 
     async def check_session():
@@ -101,10 +99,13 @@ def main(page: ft.Page):
     def build_main_layout():
         page.clean(); page.padding = 0
         
-        # На мобильном сайдбар выезжает как Drawer
+        # Сайдбар на мобильном выезжает (ширина 0 -> 260)
         sidebar = ft.Column(width=260, spacing=0)
-        drawer = ft.NavigationDrawer(controls=[ft.Container(content=sidebar, padding=0)], bgcolor=page.dark_theme.color_scheme.surface if page.theme_mode == ft.ThemeMode.DARK else page.theme.color_scheme.surface)
-        def open_drawer(e): page.drawer = drawer; page.drawer.open = True; page.update()
+        sidebar_container = ft.Container(content=sidebar, width=0, animate=ft.animation.Animation(300, ft.AnimationCurve.EASE_IN_OUT), bgcolor=ft.Colors.SURFACE_VARIANT)
+        
+        def toggle_sidebar(e):
+            sidebar_container.width = 260 if sidebar_container.width == 0 else 0
+            page.update()
 
         chat_area = ft.Container(expand=True)
         active_chat_title = ft.Text("Общий чат", size=18, weight=ft.FontWeight.BOLD, expand=True)
@@ -123,7 +124,7 @@ def main(page: ft.Page):
             sidebar.controls.clear()
             sidebar.controls.append(ft.Container(content=ft.Column([ft.Text(current_name, size=20, weight=ft.FontWeight.BOLD), ft.Row([ft.IconButton(icon=ft.Icons.SEARCH, on_click=open_search_dialog), ft.IconButton(icon=ft.Icons.LIGHT_MODE, on_click=lambda e: page.run_task(toggle_theme)), ft.IconButton(icon=ft.Icons.SETTINGS, on_click=open_settings), ft.IconButton(icon=ft.Icons.LOGOUT, on_click=logout)])]), padding=15))
             
-            def go_global(e): page.drawer.open = False; page.update(); page.run_task(switch_chat, "global", "Общий чат")
+            def go_global(e): sidebar_container.width = 0; page.update(); page.run_task(switch_chat, "global", "Общий чат")
             sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.GROUPS), title=ft.Text("Общий чат"), on_click=go_global))
             sidebar.controls.append(ft.Divider(height=1))
 
@@ -136,7 +137,7 @@ def main(page: ft.Page):
                             other_uid = dm_key.replace(current_uid, "").replace("_", "")
                             if other_uid:
                                 other_name = all_users.get(other_uid, {}).get("display_name", "Неизвестный")
-                                def go_dm(e, u=other_uid, n=other_name): page.drawer.open = False; page.update(); page.run_task(switch_chat, u, n)
+                                def go_dm(e, u=other_uid, n=other_name): sidebar_container.width = 0; page.update(); page.run_task(switch_chat, u, n)
                                 sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.PERSON), title=ft.Text(other_name), on_click=go_dm))
             except: pass
             sidebar.update()
@@ -147,7 +148,7 @@ def main(page: ft.Page):
             active_chat_title.value = title
             chat_list.controls.clear(); chat_list.update()
             await load_chats_sidebar()
-            db_path = f"{DB_URL}/messages" if chat_id == "global" else f"{DB_URL}/dms/{'_'.join(sorted([urrent_uid, chat_id]))}/messages"
+            db_path = f"{DB_URL}/messages" if chat_id == "global" else f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages"
             page.run_task(poll_messages, chat_id, db_path)
 
         async def poll_messages(chat_id, db_path):
@@ -188,8 +189,8 @@ def main(page: ft.Page):
         def open_search_dialog(e):
             search_input = ft.TextField(label="Введите никнейм")
             results_list = ft.Column(spacing=5, scroll=ft.ScrollMode.AUTO, visible=False)
-            def close_search(e): search_dialog.open = False; page.update()
-            def start_dm(uid, name): search_dialog.open = False; page.update(); page.run_task(switch_chat, uid, name)
+            def close_search(e): page.close(search_dialog)
+            def start_dm(uid, name): page.close(search_dialog); page.run_task(switch_chat, uid, name)
 
             async def do_search(e):
                 query = search_input.value.strip().lower(); results_list.controls.clear()
@@ -206,12 +207,12 @@ def main(page: ft.Page):
                 page.update()
 
             search_dialog = ft.AlertDialog(title=ft.Text("Поиск"), content=ft.Column([search_input, ft.Row([ft.Button("Найти", on_click=lambda e: page.run_task(do_search, e)), ft.TextButton("Закрыть", on_click=close_search)]), results_list], tight=True))
-            page.overlay.append(search_dialog); search_dialog.open = True; page.update()
+            page.open(search_dialog)
 
         def open_settings(e):
             name_field = ft.TextField(label="Новое имя", value=current_name)
-            pass_field = ft.TextField(label="Новый проль", password=True)
-            def close_settings(e): settings_dialog.open = False; page.update()
+            pass_field = ft.TextField(label="Новый пароль", password=True)
+            def close_settings(e): page.close(settings_dialog)
             async def save_settings(e):
                 nonlocal current_name
                 try:
@@ -222,18 +223,18 @@ def main(page: ft.Page):
                         res = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/accounts:update?key={API_KEY}", {"idToken": user_info['idToken'], "password": pass_field.value.strip()})
                         if res.status_code == 200: page.snack_bar = ft.SnackBar(ft.Text("Пароль обновлен")); page.snack_bar.open = True
                 except: pass
-                settings_dialog.open = False; page.update(); await load_chats_sidebar()
+                page.close(settings_dialog); await load_chats_sidebar()
 
             settings_dialog = ft.AlertDialog(title=ft.Text("Настройки"), content=ft.Column([name_field, pass_field], tight=True), actions=[ft.TextButton("Закрыть", on_click=close_settings), ft.Button("Сохранить", on_click=lambda e: page.run_task(save_settings, e))])
-            page.overlay.append(settings_dialog); settings_dialog.open = True; page.update()
+            page.open(settings_dialog)
 
         chat_area.content = ft.Column([
-            ft.Container(content=ft.Row([ft.IconButton(icon=ft.Icons.MENU, on_click=open_drawer), active_chat_title]), padding=10),
+            ft.Container(content=ft.Row([ft.IconButton(icon=ft.Icons.MENU, on_click=toggle_sidebar), active_chat_title]), padding=10),
             chat_list,
             ft.Container(content=ft.Row([new_message, send_button]), padding=10)
         ], expand=True)
 
-        page.add(chat_area)
+        page.add(ft.Row([sidebar_container, chat_area], expand=True))
         page.update()
         page.run_task(switch_chat, "global", "Общий чат")
 

@@ -43,17 +43,17 @@ def main(page: ft.Page):
         if storage: storage.removeItem("flet_messenger_session")
 
     async def post_req(url, data):
-        if is_maintenance: raise Exception("Идут технические работы")
+        if is_maintenance: raise Exception("Технические работы")
         res = await pyfetch(url, method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(data))
         return res
 
     async def get_req(url):
-        if is_maintenance: raise Exception("Идут технические работы")
+        if is_maintenance: raise Exception("Технические работы")
         res = await pyfetch(url, method="GET")
         return res
 
     async def put_req(url, data):
-        if is_maintenance: raise Exception("Идут технические работы")
+        if is_maintenance: raise Exception("Технические работы")
         res = await pyfetch(url, method="PUT", headers={"Content-Type": "application/json"}, body=json.dumps(data))
         return res
 
@@ -122,7 +122,7 @@ def main(page: ft.Page):
         btn_login.on_click = lambda e: (loading_ring.update(), page.run_task(do_login, e))
         btn_register.on_click = lambda e: (loading_ring.update(), page.run_task(do_register, e))
 
-        page.add(ft.SafeArea(ft.Container(content=ft.Column([ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD), ft.Container(height=20), email_input, ft.Container(height=10), pass_input, ft.Container(height=10), error_banner, ft.Container(height=10), ft.Row([btn_login, btn_register], alignment=ft.MainAxisAlignment.CENTER), ft.Container(height=20), loading_ring], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER), alignment=ft.Alignment.CENTER, expand=True), expand=True))
+        page.add(ft.SafeArea(ft.Container(content=ft.Column([ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD), ft.Container(height=20), email_input, ft.Container(height=10), pass_input, ft.Container(height=10), error_banner, ft.Container(height=10), ft.Row([btn_login, btn_register], alignment=ft.MainAxisAlignment.CENTER, spacing=10), ft.Container(height=20), loading_ring], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER), alignment=ft.Alignment.CENTER, expand=True), expand=True))
         page.update()
 
     async def check_session():
@@ -188,12 +188,11 @@ def main(page: ft.Page):
             while active_chat_id == chat_id and not is_maintenance:
                 try:
                     if not await check_session():
-                        active_chat_id = None; clear_session(); show_login("Сессия устарела, зайдите еще раз!"); return
+                        active_chat_id = None; clear_session(); show_login("Сессия устарела!"); return
                     data = await (await get_req(f"{db_path}.json")).json()
                     if data and isinstance(data, dict) and "text" not in data:
-                        sorted_msgs = sorted(data.values(), key=lambda x: x.get('timestamp', ''))
                         chat_list.controls.clear()
-                        for msg in sorted_msgs:
+                        for msg in sorted(data.values(), key=lambda x: x.get('timestamp', '')):
                             if isinstance(msg, dict) and "text" in msg: chat_list.controls.append(create_bubble(msg))
                         if chat_list.page: chat_list.update()
                 except Exception: pass
@@ -223,8 +222,8 @@ def main(page: ft.Page):
             search_input = ft.TextField(label="Введите никнейм", width=250)
             results_list = ft.Column(spacing=5, scroll=ft.ScrollMode.AUTO, visible=False)
             
-            def close_search(e): search_dialog.open = False; page.update()
-            def start_dm(uid, name): search_dialog.open = False; page.update(); page.run_task(switch_chat, uid, name)
+            def close_search(e): page.close(search_dialog)
+            def start_dm(uid, name): page.close(search_dialog); page.run_task(switch_chat, uid, name)
 
             async def do_search(e):
                 query = search_input.value.strip().lower(); results_list.controls.clear()
@@ -240,18 +239,14 @@ def main(page: ft.Page):
                 except Exception as ex: results_list.controls.append(ft.Text(f"Ошибка: {ex}")); results_list.visible = True
                 page.update()
 
-            search_dialog = ft.AlertDialog(
-                title=ft.Text("Найти собеседника", size=18), 
-                content=ft.Container(content=ft.Column([search_input, ft.Row([ft.Button("Найти", on_click=lambda e: page.run_task(do_search, e)), ft.TextButton("Закрыть", on_click=close_search)], alignment=ft.MainAxisAlignment.CENTER), ft.Container(content=results_list, padding=ft.Padding.only(top=10))], tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER), width=280), 
-                content_padding=ft.Padding.all(15)
-            )
-            page.overlay.append(search_dialog); search_dialog.open = True; page.update()
+            search_dialog = ft.AlertDialog(title=ft.Text("Поиск"), content=ft.Container(content=ft.Column([search_input, ft.Row([ft.Button("Найти", on_click=lambda e: page.run_task(do_search, e)), ft.TextButton("Закрыть", on_click=close_search)], alignment=ft.MainAxisAlignment.CENTER), ft.Container(content=results_list, padding=ft.Padding.only(top=10))], tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER), width=280), content_padding=ft.Padding.all(15))
+            page.open(search_dialog)
 
         def open_settings(e):
             name_field = ft.TextField(label="Новое имя", value=current_name)
             pass_field = ft.TextField(label="Новый пароль", password=True, can_reveal_password=True)
             
-            def close_settings(e): settings_dialog.open = False; page.update()
+            def close_settings(e): page.close(settings_dialog)
             async def save_settings(e):
                 nonlocal current_name
                 try:
@@ -266,14 +261,14 @@ def main(page: ft.Page):
                         if res.status == 200: page.snack_bar = ft.SnackBar(ft.Text("Пароль обновлен!")); page.snack_bar.open = True
                         else: raise Exception((await res.json()).get("error", {}).get("message", "Ошибка пароля"))
                 except Exception as ex: page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка: {ex}")); page.snack_bar.open = True
-                settings_dialog.open = False; page.update(); await load_chats_sidebar()
+                page.close(settings_dialog); await load_chats_sidebar()
 
             settings_dialog = ft.AlertDialog(
-                title=ft.Text("Настройки аккаунта"),
+                title=ft.Text("Настройки"),
                 content=ft.Column([name_field, pass_field], tight=True, spacing=15),
                 actions=[ft.TextButton("Закрыть", on_click=close_settings), ft.Button("Сохранить", on_click=lambda e: page.run_task(save_settings, e))]
             )
-            page.overlay.append(settings_dialog); settings_dialog.open = True; page.update()
+            page.open(settings_dialog)
 
         chat_area.content = ft.Column([
             ft.Container(content=ft.Row([active_chat_title, ft.Icon(ft.Icons.MORE_VERT)]), padding=10, bgcolor=ft.Colors.with_opacity(0.05, ft.Colors.WHITE) if page.theme_mode == ft.ThemeMode.DARK else ft.Colors.with_opacity(0.05, ft.Colors.BLACK)),
