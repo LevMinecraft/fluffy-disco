@@ -105,8 +105,8 @@ def main(page: ft.Page):
             page.clean(); page.padding = 0
             
             sidebar = ft.Column(spacing=0)
-            # Убрали анимацию, чтобы не было ошибки ft.animation
-            sidebar_container = ft.Container(content=sidebar, width=0, bgcolor=ft.Colors.SURFACE_VARIANT)
+            # Заменили ft.Colors.SURFACE_VARIANT на HEX-код
+            sidebar_container = ft.Container(content=sidebar, width=0, bgcolor="#1C2541")
             
             def toggle_sidebar(e):
                 sidebar_container.width = 260 if sidebar_container.width == 0 else 0
@@ -123,7 +123,7 @@ def main(page: ft.Page):
                 try: time_str = datetime.datetime.fromisoformat(data.get('timestamp', '')).strftime("%H:%M")
                 except: time_str = ""
                 bg, txt_color, border = ("#FFA500", "black", None) if is_own else ("#1C2541", "white", ft.Border.all(1, "#FFA500")) if page.theme_mode == ft.ThemeMode.DARK else ("#5A67D8", "white", None) if is_own else ("white", "black", ft.Border.all(1, "#9F7AEA"))
-                return ft.Row([ft.Container(content=ft.Column([ft.Text(data.get('user', 'Гость'), size=12, color=txt_color), ft.Text(data.get('text', ''), size=16, color=txt_color), ft.Text(time_str, size=10, color=txt_color)], spacing=2), bgcolor=bg, border=border, border_radius=15, padding=10)], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
+                return ft.Row([ft.Container(content=ft.Column([ft.Text(data.get('user', 'Гост�'), size=12, color=txt_color), ft.Text(data.get('text', ''), size=16, color=txt_color), ft.Text(time_str, size=10, color=txt_color)], spacing=2), bgcolor=bg, border=border, border_radius=15, padding=10)], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
 
             async def load_chats_sidebar():
                 sidebar.controls.clear()
@@ -169,8 +169,7 @@ def main(page: ft.Page):
                                 if isinstance(msg, dict) and "text" in msg: chat_list.controls.append(create_bubble(msg))
                             if chat_list.page: chat_list.update()
                     except: pass
-                    await asyncio.sleep(2)
-
+                    await asyncio.sleep(2
             async def do_send(e):
                 if not new_message.value.strip(): return
                 try:
@@ -229,7 +228,7 @@ def main(page: ft.Page):
                 pass_field = ft.TextField(label="Новый пароль", password=True)
                 
                 def close_settings(e):
-                    settings_dialog.open = False
+                    settings_dialog.open = Fe
                     page.update()
                     
                 async def save_settings(e):

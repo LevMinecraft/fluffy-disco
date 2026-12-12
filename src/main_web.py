@@ -143,7 +143,8 @@ def main(page: ft.Page):
             page.clean(); page.padding = 0
             
             sidebar = ft.Column(spacing=0)
-            sidebar_container = ft.Container(content=sidebar, width=260, bgcolor=ft.Colors.SURFACE_VARIANT)
+            # Заменили ft.Colors.SURFACE_VARIANT на HEX-код
+            sidebar_container = ft.Container(content=sidebar, width=260, bgcolor="#1C2541")
             chat_area = ft.Container(expand=True)
             
             active_chat_title = ft.Text("Общий чат", size=18, weight=ft.FontWeight.BOLD, expand=True)
