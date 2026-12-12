@@ -61,6 +61,8 @@ def parse_firebase_error(ex):
 # 2. ИНТЕРФЕЙС (FLET)
 # ==========================================
 def main(page: ft.Page):
+    page.add(ft.Text("Загрузка Python...", size=30, text_align=ft.TextAlign.CENTER))
+    page.vertical_alignment = ft.MainAxisAlignment.CENTER
     page.title = "Flet Messenger"
     page.padding = 10
     
