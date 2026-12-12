@@ -29,6 +29,8 @@ jobs:
           # Копируем веб-версию кода поверх основного файла ТОЛЬКО для сборки
           cp src/main_web.py src/main.py
           pip install flet[all] pyrebase4 cryptography pycryptodome pyodide-http
+          echo "=== Содержимое main.py перед сборкой ==="
+          head -n 15 src/main.py
           flet build web --yes --base-url /fluffy-disco/ --route-url-strategy hash
 
       - name: Upload artifact
