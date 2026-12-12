@@ -1,3 +1,11 @@
+import sys
+if sys.platform == "emscripten":
+    try:
+        import pyodide_http
+        pyodide_http.patch_all()
+    except ImportError:
+        pass
+
 import warnings
 warnings.filterwarnings("ignore", category=FutureWarning)
 
@@ -20,12 +28,12 @@ def main(page: ft.Page):
     user_info, current_email, current_uid, current_name, active_chat_id = None, "", "", "", None
     client = httpx.AsyncClient()
 
-    async def show_login():
+    def show_login():
         page.clean()
         email_input = ft.TextField(label="Email", width=300)
         pass_input = ft.TextField(label="Пароль", password=True, can_reveal_password=True, width=300)
         
-        async def login_click(e):
+        async def do_login(e):
             nonlocal user_info, current_email, current_uid, current_name
             try:
                 res = await client.post(f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={API_KEY}", json={"email": email_input.value, "password": pass_input.value, "returnSecureToken": True})
@@ -40,13 +48,13 @@ def main(page: ft.Page):
                 u_data = u_res.json()
                 current_name = u_data["display_name"] if u_data and "display_name" in u_data else current_email.split("@")[0]
                 
-                await show_chat("global", "Общий чат")
+                show_chat("global", "Общий чат")
             except Exception as ex:
                 page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка: {str(ex)}"))
                 page.snack_bar.open = True
                 page.update()
 
-        async def register_click(e):
+        async def do_register(e):
             try:
                 res = await client.post(f"https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={API_KEY}", json={"email": email_input.value, "password": pass_input.value, "returnSecureToken": True})
                 if res.status_code != 200: 
@@ -60,6 +68,10 @@ def main(page: ft.Page):
                 page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка: {str(ex)}"))
                 page.snack_bar.open = True
                 page.update()
+
+        # Используем page.run_task для асинхронных обработчиков кнопок
+        def login_click(e): page.run_task(do_login, e)
+        def register_click(e): page.run_task(do_register, e)
 
         page.add(ft.SafeArea(ft.Container(content=ft.Column([ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD), ft.Container(height=20), email_input, ft.Container(height=10), pass_input, ft.Container(height=20), ft.Row([ft.Button("Войти", on_click=login_click, width=140, height=45), ft.Button("Регистрация", on_click=register_click, width=140, height=45)], alignment=ft.MainAxisAlignment.CENTER)], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER), alignment=ft.Alignment.CENTER, expand=True), expand=True))
         page.update()
@@ -82,7 +94,7 @@ def main(page: ft.Page):
             except Exception as e: print("Poll error:", e)
             await asyncio.sleep(2)
 
-    async def show_chat(chat_id, chat_title):
+    def show_chat(chat_id, chat_title):
         nonlocal active_chat_id
         active_chat_id = chat_id
         page.clean()
@@ -100,22 +112,24 @@ def main(page: ft.Page):
             bg, txt_color, border = ("#FFA500", "black", None) if is_own else ("#1C2541", "white", ft.Border.all(1, "#FFA500")) if page.theme_mode == ft.ThemeMode.DARK else ("#5A67D8", "white", None) if is_own else ("white", "black", ft.Border.all(1, "#9F7AEA"))
             return ft.Row([ft.Container(content=ft.Column([ft.Text(data.get('user', 'Гость'), size=12, weight=ft.FontWeight.BOLD, color=txt_color), ft.Text(data.get('text', ''), size=16, color=txt_color), ft.Text(time_str, size=10, color=txt_color, opacity=0.8)], spacing=2), bgcolor=bg, border=border, border_radius=15, padding=10)], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
 
-        async def send_click(e):
+        async def do_send(e):
             if not new_message.value.strip(): return
             data = {"user": current_name, "email": current_email, "text": new_message.value.strip(), "timestamp": datetime.datetime.now().isoformat()}
             if chat_id == "global": await client.post(f"{DB_URL}/messages.json", json=data)
             else: await client.post(f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages.json", json=data)
             new_message.value = ""; page.update()
         
+        def send_click(e): page.run_task(do_send, e)
+        
         send_button.on_click = send_click
         new_message.on_submit = send_click
 
-        async def logout_click(e):
+        def logout_click(e):
             nonlocal active_chat_id
             active_chat_id = None
-            await show_login()
+            show_login()
 
-        app_bar = ft.Row([ft.IconButton(icon=ft.Icons.ARROW_BACK, on_click=lambda e: asyncio.create_task(show_chat("global", "Общий чат")), visible=(chat_id != "global")), ft.Text(chat_title, size=18, weight=ft.FontWeight.BOLD, expand=True), ft.Row([ft.IconButton(icon=ft.Icons.LOGOUT, on_click=logout_click)])], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
+        app_bar = ft.Row([ft.IconButton(icon=ft.Icons.ARROW_BACK, on_click=lambda e: show_chat("global", "Общий чат"), visible=(chat_id != "global")), ft.Text(chat_title, size=18, weight=ft.FontWeight.BOLD, expand=True), ft.Row([ft.IconButton(icon=ft.Icons.LOGOUT, on_click=logout_click)])], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
 
         page.add(ft.SafeArea(content=ft.Column([app_bar, ft.Divider(height=1), chat_list, ft.Row([new_message, send_button])], expand=True), expand=True))
         page.update()
@@ -123,8 +137,7 @@ def main(page: ft.Page):
         db_path = f"{DB_URL}/messages" if chat_id == "global" else f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages"
         page.run_task(poll_messages, chat_id, db_path, chat_list, all_messages, create_bubble)
 
-    # Запускаем показ экрана входа при старте
-    page.run_task(show_login)
+    show_login()
 
 if __name__ == "__main__":
     ft.run(main)

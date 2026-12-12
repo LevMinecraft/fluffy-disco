@@ -7,7 +7,8 @@ dependencies = [
     "cryptography",
     "pycryptodome",
     "httpx",
-    "oauthlib"
+    "oauthlib",
+    "pyodide-http"
 ]
 
 [tool.flet]
@@ -28,4 +29,4 @@ theme_mode = "dark"
 icon_fit = "none"
 
 [tool.flet.web]
-dependencies = ["httpx", "oauthlib"]
+dependencies = ["httpx", "oauthlib", "pyodide-http"]
