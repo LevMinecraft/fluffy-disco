@@ -21,7 +21,9 @@ def main(page: ft.Page):
     user_info, current_email, current_uid, current_name, active_chat_id = None, "", "", "", None
 
     async def post_req(url, data):
+        print(f"DEBUG: Отправка POST на {url}")
         res = await pyfetch(url, method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(data))
+        print(f"DEBUG: Получен ответ: {res.status}")
         return res
 
     async def get_req(url):
@@ -37,13 +39,22 @@ def main(page: ft.Page):
         btn_login = ft.Button("Войти", width=140, height=45)
         btn_register = ft.Button("Регистрация", width=140, height=45)
 
+        def show_error(msg):
+            page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка: {msg}"), bgcolor=ft.Colors.RED_400)
+            page.snack_bar.open = True
+            page.update()
+
         async def do_login(e):
             nonlocal user_info, current_email, current_uid, current_name
+            print("DEBUG: Начинаем вход...")
             try:
                 res = await post_req(f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={API_KEY}", {"email": email_input.value, "password": pass_input.value, "returnSecureToken": True})
+                
                 if res.status != 200:
                     err = await res.json()
-                    raise Exception(err.get("error", {}).get("message", "Неверный email или пароль"))
+                    err_msg = err.get("error", {}).get("message", "Неверный email или пароль")
+                    print(f"DEBUG: Ошибка Firebase: {err_msg}")
+                    raise Exception(err_msg)
                 
                 data = await res.json()
                 user_info = data
@@ -54,40 +65,50 @@ def main(page: ft.Page):
                 u_data = await u_res.json()
                 current_name = u_data["display_name"] if u_data and "display_name" in u_data else current_email.split("@")[0]
                 
+                print("DEBUG: Успешный вход, переход в чат")
                 show_chat("global", "Общий чат")
             except Exception as ex:
-                page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка: {str(ex)}"))
-                page.snack_bar.open = True
+                print(f"DEBUG: Ошибка входа: {ex}")
+                show_error(str(ex))
             finally:
-                loading_ring.visible = False
-                btn_login.disabled = False
-                btn_register.disabled = False
-                email_input.disabled = False
-                pass_input.disabled = False
-                page.update()
+                print("DEBUG: Сброс UI после входа")
+                # Проверяем, что мы все еще на экране входа (элементы не удалены)
+                if loading_ring.page is not None:
+                    loading_ring.visible = False
+                    btn_login.disabled = False
+                    btn_register.disabled = False
+                    email_input.disabled = False
+                    pass_input.disabled = False
+                    page.update()
 
         async def do_register(e):
+            print("DEBUG: Начинаем регистрацию...")
             try:
                 res = await post_req(f"https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={API_KEY}", {"email": email_input.value, "password": pass_input.value, "returnSecureToken": True})
+                
                 if res.status != 200:
                     err = await res.json()
-                    raise Exception(err.get("error", {}).get("message", "Ошибка регистрации"))
+                    err_msg = err.get("error", {}).get("message", "Ошибка регистрации")
+                    print(f"DEBUG: Ошибка Firebase: {err_msg}")
+                    raise Exception(err_msg)
                 
                 data = await res.json()
                 uid = data['localId']
                 await post_req(f"{DB_URL}/users/{uid}.json", {"display_name": email_input.value.split("@")[0]})
-                page.snack_bar = ft.SnackBar(ft.Text("Аккаунт создан! Теперь войдите."))
+                page.snack_bar = ft.SnackBar(ft.Text("Аккаунт создан! Теперь войдите."), bgcolor=ft.Colors.GREEN_400)
                 page.snack_bar.open = True
             except Exception as ex:
-                page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка: {str(ex)}"))
-                page.snack_bar.open = True
+                print(f"DEBUG: Ошибка регистрации: {ex}")
+                show_error(str(ex))
             finally:
-                loading_ring.visible = False
-                btn_login.disabled = False
-                btn_register.disabled = False
-                email_input.disabled = False
-                pass_input.disabled = False
-                page.update()
+                print("DEBUG: Сброс UI после регистрации")
+                if loading_ring.page is not None:
+                    loading_ring.visible = False
+                    btn_login.disabled = False
+                    btn_register.disabled = False
+                    email_input.disabled = False
+                    pass_input.disabled = False
+                    page.update()
 
         def login_click(e):
             loading_ring.visible = True
@@ -137,15 +158,14 @@ def main(page: ft.Page):
             try:
                 res = await get_req(f"{db_path}.json")
                 data = await res.json()
-                if data:
-                    if isinstance(data, dict) and "text" not in data:
-                        all_messages.clear()
-                        sorted_msgs = sorted(data.values(), key=lambda x: x.get('timestamp', ''))
-                        for msg in sorted_msgs:
-                            if isinstance(msg, dict) and "text" in msg: all_messages.append(msg)
-                        chat_list.controls.clear()
-                        for msg in all_messages: chat_list.controls.append(create_bubble_func(msg))
-                        if chat_list.page: chat_list.update()
+                if data and isinstance(data, dict) and "text" not in data:
+                    all_messages.clear()
+                    sorted_msgs = sorted(data.values(), key=lambda x: x.get('timestamp', ''))
+                    for msg in sorted_msgs:
+                        if isinstance(msg, dict) and "text" in msg: all_messages.append(msg)
+                    chat_list.controls.clear()
+                    for msg in all_messages: chat_list.controls.append(create_bubble_func(msg))
+                    if chat_list.page: chat_list.update()
             except Exception as e: print("Poll error:", e)
             await asyncio.sleep(2)
 
