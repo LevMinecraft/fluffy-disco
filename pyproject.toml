@@ -5,10 +5,7 @@ dependencies = [
     "flet",
     "pyrebase4",
     "cryptography",
-    "pycryptodome",
-    "httpx",
-    "oauthlib",
-    "pyodide-http"
+    "pycryptodome"
 ]
 
 [tool.flet]
@@ -27,6 +24,3 @@ theme_mode = "dark"
 
 [tool.flet.android.splash]
 icon_fit = "none"
-
-[tool.flet.web]
-dependencies = ["httpx", "oauthlib", "pyodide-http"]

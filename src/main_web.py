@@ -1,18 +1,11 @@
-import sys
-if sys.platform == "emscripten":
-    try:
-        import pyodide_http
-        pyodide_http.patch_all()
-    except ImportError:
-        pass
-
 import warnings
 warnings.filterwarnings("ignore", category=FutureWarning)
 
 import flet as ft
 import datetime
-import httpx
 import asyncio
+import json
+from pyodide.http import pyfetch
 
 API_KEY = "AIzaSyB4Ari33PZQhU0DUFU_yiqzFc5VwGnmbTI"
 DB_URL = "https://messenger-8b3b0-default-rtdb.europe-west1.firebasedatabase.app"
@@ -26,32 +19,39 @@ def main(page: ft.Page):
     page.theme_mode = ft.ThemeMode.DARK
 
     user_info, current_email, current_uid, current_name, active_chat_id = None, "", "", "", None
-    client = httpx.AsyncClient()
+
+    async def post_req(url, data):
+        res = await pyfetch(url, method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(data))
+        return res
+
+    async def get_req(url):
+        res = await pyfetch(url, method="GET")
+        return res
 
     def show_login():
         page.clean()
         email_input = ft.TextField(label="Email", width=300)
         pass_input = ft.TextField(label="Пароль", password=True, can_reveal_password=True, width=300)
         
-        # Индикатор загрузки (изначально скрыт)
         loading_ring = ft.ProgressRing(visible=False, width=40, height=40)
-        
         btn_login = ft.Button("Войти", width=140, height=45)
         btn_register = ft.Button("Регистрация", width=140, height=45)
 
         async def do_login(e):
             nonlocal user_info, current_email, current_uid, current_name
             try:
-                res = await client.post(f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={API_KEY}", json={"email": email_input.value, "password": pass_input.value, "returnSecureToken": True})
-                if res.status_code != 200: 
-                    raise Exception(res.json()["error"]["message"])
-                data = res.json()
+                res = await post_req(f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={API_KEY}", {"email": email_input.value, "password": pass_input.value, "returnSecureToken": True})
+                if res.status != 200:
+                    err = await res.json()
+                    raise Exception(err.get("error", {}).get("message", "Неверный email или пароль"))
+                
+                data = await res.json()
                 user_info = data
                 current_email = data['email']
                 current_uid = data['localId']
                 
-                u_res = await client.get(f"{DB_URL}/users/{current_uid}.json")
-                u_data = u_res.json()
+                u_res = await get_req(f"{DB_URL}/users/{current_uid}.json")
+                u_data = await u_res.json()
                 current_name = u_data["display_name"] if u_data and "display_name" in u_data else current_email.split("@")[0]
                 
                 show_chat("global", "Общий чат")
@@ -59,7 +59,6 @@ def main(page: ft.Page):
                 page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка: {str(ex)}"))
                 page.snack_bar.open = True
             finally:
-                # Выключаем загрузку и возвращаем кнопки
                 loading_ring.visible = False
                 btn_login.disabled = False
                 btn_register.disabled = False
@@ -69,11 +68,14 @@ def main(page: ft.Page):
 
         async def do_register(e):
             try:
-                res = await client.post(f"https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={API_KEY}", json={"email": email_input.value, "password": pass_input.value, "returnSecureToken": True})
-                if res.status_code != 200: 
-                    raise Exception(res.json()["error"]["message"])
-                uid = res.json()['localId']
-                await client.put(f"{DB_URL}/users/{uid}.json", json={"display_name": email_input.value.split("@")[0]})
+                res = await post_req(f"https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={API_KEY}", {"email": email_input.value, "password": pass_input.value, "returnSecureToken": True})
+                if res.status != 200:
+                    err = await res.json()
+                    raise Exception(err.get("error", {}).get("message", "Ошибка регистрации"))
+                
+                data = await res.json()
+                uid = data['localId']
+                await post_req(f"{DB_URL}/users/{uid}.json", {"display_name": email_input.value.split("@")[0]})
                 page.snack_bar = ft.SnackBar(ft.Text("Аккаунт создан! Теперь войдите."))
                 page.snack_bar.open = True
             except Exception as ex:
@@ -88,7 +90,6 @@ def main(page: ft.Page):
                 page.update()
 
         def login_click(e):
-            # Включаем загрузку и блокируем кнопки
             loading_ring.visible = True
             btn_login.disabled = True
             btn_register.disabled = True
@@ -121,7 +122,7 @@ def main(page: ft.Page):
                         ft.Container(height=20), 
                         ft.Row([btn_login, btn_register], alignment=ft.MainAxisAlignment.CENTER),
                         ft.Container(height=20),
-                        loading_ring # Спиннер появляется здесь
+                        loading_ring
                     ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER), 
                     alignment=ft.Alignment.CENTER, expand=True
                 ), 
@@ -134,8 +135,8 @@ def main(page: ft.Page):
         nonlocal active_chat_id
         while active_chat_id == chat_id:
             try:
-                res = await client.get(f"{db_path}.json")
-                data = res.json()
+                res = await get_req(f"{db_path}.json")
+                data = await res.json()
                 if data:
                     if isinstance(data, dict) and "text" not in data:
                         all_messages.clear()
@@ -169,8 +170,8 @@ def main(page: ft.Page):
         async def do_send(e):
             if not new_message.value.strip(): return
             data = {"user": current_name, "email": current_email, "text": new_message.value.strip(), "timestamp": datetime.datetime.now().isoformat()}
-            if chat_id == "global": await client.post(f"{DB_URL}/messages.json", json=data)
-            else: await client.post(f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages.json", json=data)
+            if chat_id == "global": await post_req(f"{DB_URL}/messages.json", data)
+            else: await post_req(f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages.json", data)
             new_message.value = ""; page.update()
         
         def send_click(e): page.run_task(do_send, e)
