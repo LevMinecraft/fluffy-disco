@@ -8,7 +8,7 @@ import json
 import sys
 from pyodide.http import pyfetch
 
-# Подключаем localStorage браузера (только для веба)
+# Подключаем localStorage браузера
 if sys.platform == "emscripten":
     from js import localStorage
 else:
@@ -28,7 +28,7 @@ def main(page: ft.Page):
     user_info, current_email, current_uid, current_name, active_chat_id = None, "", "", "", None
     is_maintenance = False
 
-    # --- РАБОТА С СЕССИЕЙ ---
+    # --- СЕССИЯ ---
     def save_session(refresh_token, email, uid, name):
         if localStorage:
             data = {"refreshToken": refresh_token, "email": email, "uid": uid, "name": name}
@@ -37,15 +37,13 @@ def main(page: ft.Page):
     def load_session():
         if localStorage:
             data = localStorage.getItem("flet_messenger_session")
-            if data:
-                return json.loads(data)
+            if data: return json.loads(data)
         return None
 
     def clear_session():
-        if localStorage:
-            localStorage.removeItem("flet_messenger_session")
+        if localStorage: localStorage.removeItem("flet_messenger_session")
 
-    # --- СЕТЕВЫЕ ЗАПРОСЫ ---
+    # --- СЕТЕВЫЕ ЗАПРОСЫ С БЛОКИРОВКОЙ ---
     async def post_req(url, data):
         if is_maintenance: raise Exception("Идут технические работы")
         res = await pyfetch(url, method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(data))
@@ -61,29 +59,16 @@ def main(page: ft.Page):
         res = await pyfetch(url, method="PUT", headers={"Content-Type": "application/json"}, body=json.dumps(data))
         return res
 
-    # --- ЭКРАН ТЕХНИЧЕСКИХ РАБОТ ---
+    # --- ЭКРАН ТЕХРАБОТ ---
     def show_maintenance():
         nonlocal active_chat_id, is_maintenance
         is_maintenance = True
         active_chat_id = None
         page.clean()
-        page.add(
-            ft.SafeArea(
-                ft.Container(
-                    content=ft.Column([
-                        ft.Text("🛠️", size=80),
-                        ft.Text("Технические работы.", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
-                        ft.Text("Скоро все починим!", size=20, text_align=ft.TextAlign.CENTER),
-                    ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
-                    alignment=ft.Alignment.CENTER,
-                    expand=True
-                ),
-                expand=True
-            )
-        )
+        page.add(ft.SafeArea(ft.Container(content=ft.Column([ft.Text("🛠️", size=80), ft.Text("Технические работы.", size=28, weight=ft.FontWeight.BOLD), ft.Text("Скоро все починим!", size=20)], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER), alignment=ft.Alignment.CENTER, expand=True), expand=True))
         page.update()
 
-    # --- ЭКРАН АВТОРИЗАЦИИ ---
+    # --- ЭКРАН ВХОДА ---
     def show_login(error_msg=None):
         nonlocal is_maintenance
         is_maintenance = False
@@ -118,9 +103,7 @@ def main(page: ft.Page):
                     else: raise Exception(f"Ошибка: {code}")
                 
                 data = await res.json()
-                user_info = data
-                current_email = data['email']
-                current_uid = data['localId']
+                user_info, current_email, current_uid = data, data['email'], data['localId']
                 
                 u_res = await get_req(f"{DB_URL}/users/{current_uid}.json")
                 u_data = await u_res.json()
@@ -132,12 +115,7 @@ def main(page: ft.Page):
                 show_error(str(ex))
             finally:
                 if loading_ring.page is not None:
-                    loading_ring.visible = False
-                    btn_login.disabled = False
-                    btn_register.disabled = False
-                    email_input.disabled = False
-                    pass_input.disabled = False
-                    page.update()
+                    loading_ring.visible = False; btn_login.disabled = False; btn_register.disabled = False; email_input.disabled = False; pass_input.disabled = False; page.update()
 
         async def do_register(e):
             nonlocal user_info, current_email, current_uid, current_name
@@ -146,9 +124,7 @@ def main(page: ft.Page):
                 if res.status != 200: raise Exception((await res.json()).get("error", {}).get("message", "Ошибка регистрации"))
                 
                 data = await res.json()
-                user_info = data
-                current_email = data['email']
-                current_uid = data['localId']
+                user_info, current_email, current_uid = data, data['email'], data['localId']
                 current_name = current_email.split("@")[0]
                 
                 await put_req(f"{DB_URL}/users/{current_uid}.json", {"display_name": current_name})
@@ -158,12 +134,7 @@ def main(page: ft.Page):
                 show_error(str(ex))
             finally:
                 if loading_ring.page is not None:
-                    loading_ring.visible = False
-                    btn_login.disabled = False
-                    btn_register.disabled = False
-                    email_input.disabled = False
-                    pass_input.disabled = False
-                    page.update()
+                    loading_ring.visible = False; btn_login.disabled = False; btn_register.disabled = False; email_input.disabled = False; pass_input.disabled = False; page.update()
 
         def login_click(e):
             error_banner.visible = False; loading_ring.visible = True; btn_login.disabled = True; btn_register.disabled = True; email_input.disabled = True; pass_input.disabled = True; page.update(); page.run_task(do_login, e)
@@ -243,11 +214,8 @@ def main(page: ft.Page):
                 if name_field.value.strip():
                     await put_req(f"{DB_URL}/users/{current_uid}.json", {"display_name": name_field.value.strip()})
                     current_name = name_field.value.strip()
-                    # Обновляем имя в сохраненной сессии
                     session = load_session()
-                    if session:
-                        session["name"] = current_name
-                        save_session(session["refreshToken"], session["email"], session["uid"], current_name)
+                    if session: save_session(session["refreshToken"], session["email"], session["uid"], current_name)
                     page.snack_bar = ft.SnackBar(ft.Text("Имя обновлено!")); page.snack_bar.open = True
                 if pass_field.value.strip():
                     res = await post_req(f"https://identitytoolkit.googleapis.com/v1/accounts:update?key={API_KEY}", {"idToken": user_info['idToken'], "password": pass_field.value.strip()})
@@ -314,8 +282,7 @@ def main(page: ft.Page):
                 new_message.value = ""; page.update()
             except Exception as ex:
                 page.snack_bar = ft.SnackBar(ft.Text(f"Не отправлено: {ex}"), bgcolor=ft.Colors.RED_400)
-                page.snack_bar.open = True
-                page.update()
+                page.snack_bar.open = True; page.update()
         
         def send_click(e): page.run_task(do_send, e)
         send_button.on_click = send_click
@@ -324,9 +291,10 @@ def main(page: ft.Page):
         def logout_click(e):
             nonlocal active_chat_id
             active_chat_id = None
-            clear_session() # Очищаем сессию при выходе
+            clear_session()
             show_login()
 
+        # ВЕРХНЯЯ ПАНЕЛЬ (исправлена верстка)
         app_bar = ft.Row([
             ft.IconButton(icon=ft.Icons.ARROW_BACK, on_click=lambda e: show_chat("global", "Общий чат"), visible=(chat_id != "global")),
             ft.Text(chat_title, size=18, weight=ft.FontWeight.BOLD, expand=True),
@@ -335,7 +303,7 @@ def main(page: ft.Page):
                 theme_btn,
                 ft.IconButton(icon=ft.Icons.SETTINGS, on_click=open_settings),
                 ft.IconButton(icon=ft.Icons.LOGOUT, on_click=logout_click)
-            ])
+            ], spacing=0)
         ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
 
         page.add(ft.SafeArea(content=ft.Column([app_bar, ft.Divider(height=1), chat_list, ft.Row([new_message, send_button])], expand=True), expand=True))
@@ -344,38 +312,28 @@ def main(page: ft.Page):
         db_path = f"{DB_URL}/messages" if chat_id == "global" else f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages"
         page.run_task(poll_messages, chat_id, db_path, chat_list, all_messages, create_bubble)
 
-    # --- ИНИЦИАЛИЗАЦИЯ И АВТОВХОД ---
+    # --- ИНИЦИАЛИЗАЦИЯ ---
     async def init_app():
         nonlocal user_info, current_email, current_uid, current_name
         
-        # 1. Проверка техработ
         try:
             res = await pyfetch(f"{DB_URL}/settings/maintenance.json", method="GET")
-            val = await res.json()
-            if val == 1 or val == "1":
+            if (await res.json()) in [1, "1"]:
                 show_maintenance()
                 return
         except: pass
         
-        # 2. Проверка сохраненной сессии
         session = load_session()
         if session:
             try:
-                # Обновляем токен, чтобы сессия не истекала через час
-                res = await post_req(f"https://securetoken.googleapis.com/v1/token?key={API_KEY}", {
-                    "grant_type": "refresh_token",
-                    "refresh_token": session["refreshToken"]
-                })
+                res = await post_req(f"https://securetoken.googleapis.com/v1/token?key={API_KEY}", {"grant_type": "refresh_token", "refresh_token": session["refreshToken"]})
                 if res.status == 200:
                     data = await res.json()
                     user_info = {"idToken": data["id_token"]}
-                    current_email = session["email"]
-                    current_uid = session["uid"]
-                    current_name = session["name"]
+                    current_email, current_uid, current_name = session["email"], session["uid"], session["name"]
                     show_chat("global", "Общий чат")
                     return
             except: pass
-            # Если токен протух или аккаунт удален - очищаем и идем на вход
             clear_session()
         
         show_login()
