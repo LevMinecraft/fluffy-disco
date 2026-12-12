@@ -27,7 +27,7 @@ def main(page: ft.Page):
     def show_maintenance():
         nonlocal active_chat_id, is_maintenance
         is_maintenance = True; active_chat_id = None
-        page.clean()
+        page.clean(); page.padding = 10
         page.add(ft.SafeArea(ft.Container(content=ft.Column([ft.Text("🛠️", size=80), ft.Text("Технические работы.", size=28, weight=ft.FontWeight.BOLD), ft.Text("Скоро все починим!", size=20)], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER), alignment=ft.Alignment.CENTER, expand=True), expand=True))
         page.update()
 
@@ -101,164 +101,168 @@ def main(page: ft.Page):
         except: return False
 
     def build_main_layout():
-        page.clean(); page.padding = 0
-        
-        sidebar = ft.Column(width=260, spacing=0)
-        sidebar_container = ft.Container(content=sidebar, width=0, animate=ft.animation.Animation(300, ft.AnimationCurve.EASE_IN_OUT), bgcolor=ft.Colors.SURFACE_VARIANT)
-        
-        def toggle_sidebar(e):
-            sidebar_container.width = 260 if sidebar_container.width == 0 else 0
-            page.update()
-
-        chat_area = ft.Container(expand=True)
-        active_chat_title = ft.Text("Общий чат", size=18, weight=ft.FontWeight.BOLD, expand=True)
-        chat_list = ft.ListView(expand=True, spacing=10, auto_scroll=True)
-        new_message = ft.TextField(hint_text="Сообщение...", expand=True, border_radius=20)
-        send_button = ft.IconButton(icon=ft.Icons.SEND, icon_color=ft.Colors.BLUE)
-
-        def create_bubble(data):
-            is_own = (data.get('email') == current_email)
-            try: time_str = datetime.datetime.fromisoformat(data.get('timestamp', '')).strftime("%H:%M")
-            except: time_str = ""
-            bg, txt_color, border = ("#FFA500", "black", None) if is_own else ("#1C2541", "white", ft.Border.all(1, "#FFA500")) if page.theme_mode == ft.ThemeMode.DARK else ("#5A67D8", "white", None) if is_own else ("white", "black", ft.Border.all(1, "#9F7AEA"))
-            return ft.Row([ft.Container(content=ft.Column([ft.Text(data.get('user', 'Гость'), size=12, color=txt_color), ft.Text(data.get('text', ''), size=16, color=txt_color), ft.Text(time_str, size=10, color=txt_color)], spacing=2), bgcolor=bg, border=border, border_radius=15, padding=10)], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
-
-        async def load_chats_sidebar():
-            sidebar.controls.clear()
-            sidebar.controls.append(ft.Container(content=ft.Column([ft.Text(current_name, size=20, weight=ft.FontWeight.BOLD), ft.Row([ft.IconButton(icon=ft.Icons.SEARCH, on_click=open_search_dialog), ft.IconButton(icon=ft.Icons.LIGHT_MODE, on_click=lambda e: page.run_task(toggle_theme)), ft.IconButton(icon=ft.Icons.SETTINGS, on_click=open_settings), ft.IconButton(icon=ft.Icons.LOGOUT, on_click=logout)])]), padding=15))
+        try:
+            page.clean(); page.padding = 0
             
-            def go_global(e): sidebar_container.width = 0; page.update(); page.run_task(switch_chat, "global", "Общий чат")
-            sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.GROUPS), title=ft.Text("Общий чат"), on_click=go_global))
-            sidebar.controls.append(ft.Divider(height=1))
-
-            try:
-                dms_data = (await asyncio.to_thread(get_req, f"{DB_URL}/dms.json")).json()
-                all_users = (await asyncio.to_thread(get_req, f"{DB_URL}/users.json")).json() or {}
-                if dms_data:
-                    for dm_key in dms_data.keys():
-                        if current_uid in dm_key:
-                            other_uid = dm_key.replace(current_uid, "").replace("_", "")
-                            if other_uid:
-                                other_name = all_users.get(other_uid, {}).get("display_name", "Неизвестный")
-                                def go_dm(e, u=other_uid, n=other_name): sidebar_container.width = 0; page.update(); page.run_task(switch_chat, u, n)
-                                sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.PERSON), title=ft.Text(other_name), on_click=go_dm))
-            except: pass
-            sidebar.update()
-
-        async def switch_chat(chat_id, title):
-            nonlocal active_chat_id
-            active_chat_id = chat_id
-            active_chat_title.value = title
-            chat_list.controls.clear(); chat_list.update()
-            await load_chats_sidebar()
-            db_path = f"{DB_URL}/messages" if chat_id == "global" else f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages"
-            page.run_task(poll_messages, chat_id, db_path)
-
-        async def poll_messages(chat_id, db_path):
-            nonlocal active_chat_id
-            while active_chat_id == chat_id and not is_maintenance:
-                try:
-                    if not await check_session():
-                        active_chat_id = None; show_login("Сессия устарела!"); return
-                    data = (await asyncio.to_thread(get_req, f"{db_path}.json")).json()
-                    if data and isinstance(data, dict) and "text" not in data:
-                        chat_list.controls.clear()
-                        for msg in sorted(data.values(), key=lambda x: x.get('timestamp', '')):
-                            if isinstance(msg, dict) and "text" in msg: chat_list.controls.append(create_bubble(msg))
-                        if chat_list.page: chat_list.update()
-                except: pass
-                await asyncio.sleep(2)
-
-        async def do_send(e):
-            if not new_message.value.strip(): return
-            try:
-                data = {"user": current_name, "email": current_email, "text": new_message.value.strip(), "timestamp": datetime.datetime.now().isoformat()}
-                if active_chat_id == "global": await asyncio.to_thread(post_req, f"{DB_URL}/messages.json", data)
-                else: await asyncio.to_thread(post_req, f"{DB_URL}/dms/{'_'.join(sorted([current_uid, active_chat_id]))}/messages.json", data)
-                new_message.value = ""; page.update()
-            except: pass
-        
-        send_button.on_click = lambda e: page.run_task(do_send, e)
-        new_message.on_submit = lambda e: page.run_task(do_send, e)
-
-        async def toggle_theme():
-            page.theme_mode = ft.ThemeMode.LIGHT if page.theme_mode == ft.ThemeMode.DARK else ft.ThemeMode.DARK
-            page.update(); await load_chats_sidebar(); page.run_task(switch_chat, active_chat_id, active_chat_title.value)
-
-        def logout(e):
-            nonlocal active_chat_id
-            active_chat_id = None; show_login()
-
-        def open_search_dialog(e):
-            search_input = ft.TextField(label="Введите никнейм")
-            results_list = ft.Column(spacing=5, scroll=ft.ScrollMode.AUTO, visible=False)
+            sidebar = ft.Column(spacing=0)
+            # На мобильном ширина 0, чтобы выезжать
+            sidebar_container = ft.Container(content=sidebar, width=0, animate=ft.animation.Animation(300, ft.AnimationCurve.EASE_IN_OUT), bgcolor=ft.Colors.SURFACE_VARIANT)
             
-            def close_search(e):
-                search_dialog.open = False
+            def toggle_sidebar(e):
+                sidebar_container.width = 260 if sidebar_container.width == 0 else 0
                 page.update()
+
+            chat_area = ft.Container(expand=True)
+            active_chat_title = ft.Text("Общий чат", size=18, weight=ft.FontWeight.BOLD, expand=True)
+            chat_list = ft.ListView(expand=True, spacing=10, auto_scroll=True)
+            new_message = ft.TextField(hint_text="Сообщение...", expand=True, border_radius=20)
+            send_button = ft.IconButton(icon=ft.Icons.SEND, icon_color=ft.Colors.BLUE)
+
+            def create_bubble(data):
+                is_own = (data.get('email') == current_email)
+                try: time_str = datetime.datetime.fromisoformat(data.get('timestamp', '')).strftime("%H:%M")
+                except: time_str = ""
+                bg, txt_color, border = ("#FFA500", "black", None) if is_own else ("#1C2541", "white", ft.Border.all(1, "#FFA500")) if page.theme_mode == ft.ThemeMode.DARK else ("#5A67D8", "white", None) if is_own else ("white", "black", ft.Border.all(1, "#9F7AEA"))
+                return ft.Row([ft.Container(content=ft.Column([ft.Text(data.get('user', 'Гость'), size=12, color=txt_color), ft.Text(data.get('text', ''), size=16, color=txt_color), ft.Text(time_str, size=10, color=txt_color)], spacing=2), bgcolor=bg, border=border, border_radius=15, padding=10)], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
+
+            async def load_chats_sidebar():
+                sidebar.controls.clear()
+                sidebar.controls.append(ft.Container(content=ft.Column([ft.Text(current_name, size=20, weight=ft.FontWeight.BOLD), ft.Row([ft.IconButton(icon=ft.Icons.SEARCH, on_click=open_search_dialog), ft.IconButton(icon=ft.Icons.LIGHT_MODE, on_click=lambda e: page.run_task(toggle_theme)), ft.IconButton(icon=ft.Icons.SETTINGS, on_click=open_settings), ft.IconButton(icon=ft.Icons.LOGOUT, on_click=logout)])]), padding=15))
                 
-            def start_dm(uid, name):
-                search_dialog.open = False
-                page.update()
-                page.run_task(switch_chat, uid, name)
+                def go_global(e): sidebar_container.width = 0; page.update(); page.run_task(switch_chat, "global", "Общий чат")
+                sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.GROUPS), title=ft.Text("Общий чат"), on_click=go_global))
+                sidebar.controls.append(ft.Divider(height=1))
 
-            async def do_search(e):
-                query = search_input.value.strip().lower(); results_list.controls.clear()
-                if not query: results_list.visible = False; page.update(); return
                 try:
-                    all_users = (await asyncio.to_thread(get_req, f"{DB_URL}/users.json")).json()
-                    if all_users:
-                        for uid, data in all_users.items():
-                            if uid != current_uid and query in data.get("display_name", "").lower():
-                                results_list.controls.append(ft.ListTile(title=ft.Text(data.get("display_name", "Неизвестный")), on_click=lambda e, u=uid, n=data.get("display_name"): start_dm(u, n)))
-                    if not results_list.controls: results_list.controls.append(ft.Text("Ничего не найдено"))
-                    results_list.visible = True
-                except Exception as ex: results_list.controls.append(ft.Text(f"Ошибка: {ex}")); results_list.visible = True
-                page.update()
-
-            search_dialog = ft.AlertDialog(title=ft.Text("Поиск"), content=ft.Column([search_input, ft.Row([ft.Button("Найти", on_click=lambda e: page.run_task(do_search, e)), ft.TextButton("Закрыть", on_click=close_search)]), results_list], tight=True))
-            
-            page.overlay.append(search_dialog)
-            search_dialog.open = True
-            page.update()
-
-        def open_settings(e):
-            name_field =ft.TextField(label="Новое имя", value=current_name)
-            pass_field = ft.TextField(label="Новый пароль", password=True)
-            
-            def close_settings(e):
-                settings_dialog.open = False
-                page.update()
-                
-            async def save_settings(e):
-                nonlocal current_name
-                try:
-                    if name_field.value.strip():
-                        await asyncio.to_thread(put_req, f"{DB_URL}/users/{current_uid}.json", {"display_name": name_field.value.strip()})
-                        current_name = name_field.value.strip(); page.snack_bar = ft.SnackBar(ft.Text("Имя обновлено")); page.snack_bar.open = True
-                    if pass_field.value.strip():
-                        res = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/accounts:update?key={API_KEY}", {"idToken": user_info['idToken'], "password": pass_field.value.strip()})
-                        if res.status_code == 200: page.snack_bar = ft.SnackBar(ft.Text("Пароль обновлен")); page.snack_bar.open = True
+                    dms_data = (await asyncio.to_thread(get_req, f"{DB_URL}/dms.json")).json()
+                    all_users = (await asyncio.to_thread(get_req, f"{DB_URL}/users.json")).json() or {}
+                    if dms_data:
+                        for dm_key in dms_data.keys():
+                            if current_uid in dm_key:
+                                other_uid = dm_key.replace(current_uid, "").replace("_", "")
+                                if other_uid:
+                                    other_name = all_users.get(other_uid, {}).get("display_name", "Неизвестный")
+                                    def go_dm(e, u=other_uid, n=other_name): sidebar_container.width = 0; page.update(); page.run_task(switch_chat, u, n)
+                                    sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.PERSON), title=ft.Text(other_name), on_click=go_dm))
                 except: pass
-                settings_dialog.open = False
-                page.update()
+                sidebar.update()
+
+            async def switch_chat(chat_id, title):
+                nonlocal active_chat_id
+                active_chat_id = chat_id
+                active_chat_title.value = title
+                chat_list.controls.clear(); chat_list.update()
                 await load_chats_sidebar()
+                db_path = f"{DB_URL}/messages" if chat_id == "global" else f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages"
+                page.run_task(poll_messages, chat_id, db_path)
 
-            settings_dialog = ft.AlertDialog(title=ft.Text("Настройки"), content=ft.Column([name_field, pass_field], tight=True), actions=[ft.TextButton("Закрыть", on_click=close_settings), ft.Button("Сохранить", on_click=lambda e: page.run_task(save_settings, e))])
+            async def poll_messages(chat_id, db_path):
+                nonlocal active_chat_id
+                while active_chat_id == chat_id and not is_maintenance:
+                    try:
+                        if not await check_session():
+                            active_chat_id = None; show_login("Сессия устарела!"); return
+                        data = (await asyncio.to_thread(get_req, f"{db_path}.json")).json()
+                        if data and isinstance(data, dict) and "text" not in data:
+                            chat_list.controls.clear()
+                            for msg in sorted(data.values(), key=lambda x: x.get('timestamp', '')):
+                                if isinstance(msg, dict) and "text" in msg: chat_list.controls.append(create_bubble(msg))
+                            if chat_list.page: chat_list.update()
+                    except: pass
+                    await asyncio.sleep(2)
+
+            async def do_send(e):
+                if not new_message.value.strip(): return
+                try:
+                    data = {"user": current_name, "email": current_email, "text": new_message.value.strip(), "timestamp": datetime.datetime.now().isoformat()}
+                    if active_chat_id == "global": await asyncio.to_thread(post_req, f"{DB_URL}/messages.json", data)
+                    else: await asyncio.to_thread(post_req, f"{DB_URL}/dms/{'_'.join(sorted([current_uid, active_chat_id]))}/messages.json", data)
+                    new_message.value = ""; page.update()
+                except: pass
             
-            page.overlay.append(settings_dialog)
-            settings_dialog.open = True
+            send_button.on_click = lambda e: page.run_task(do_send, e)
+            new_message.on_submit = lambda e: page.run_task(do_send, e)
+
+            async def toggle_theme():
+                page.theme_mode = ft.ThemeMode.LIGHT if page.theme_mode == ft.ThemeMode.DARK else ft.ThemeMode.DARK
+                page.update(); await load_chats_sidebar(); page.run_task(switch_chat, active_chat_id, active_chat_title.value)
+
+            def logout(e):
+                nonlocal active_chat_id
+                active_chat_id = None; show_login()
+
+            def open_search_dialog(e):
+                search_input = ft.TextField(label="Введите никнейм")
+                results_list = ft.Column(spacing=5, scroll=ft.ScrollMode.AUTO, visible=False)
+                
+                def close_search(e):
+                    search_dialog.open = False
+                    page.update()
+                    
+                def start_dm(uid, name):
+                    search_dialog.open = False
+                    page.update()
+                    page.run_task(switch_chat, uid, name)
+
+                async def do_search(e):
+                    query = search_input.value.strip().lower(); results_list.controls.clear()
+                    if not query: results_list.visible = False; page.update(); return
+                    try:
+                        all_users = (await asyncio.to_thread(get_req, f"{DB_URL}/users.json")).json()
+                        if all_users:
+                            for uid, data in all_users.items():
+                                if uid != current_uid and query in data.get("display_name", "").lower():
+                                    results_list.controls.append(ft.ListTile(title=ft.Text(data.get("display_name", "Неизвестный")), on_click=lambda e, u=uid, n=data.get("display_name"): start_dm(u, n)))
+                        if not results_list.controls: results_list.controls.append(ft.Text("Ничего не найдено"))
+                        results_list.visible = True
+                    except Exception as ex: results_list.controls.append(ft.Text(f"Ошибка: {ex}")); results_list.visible = True
+                    page.update()
+
+                search_dialog = ft.AlertDialog(title=ft.Text("Поиск"), content=ft.Column([search_input, ft.Row([ft.Button("Найти", on_click=lambda e: page.run_task(do_search, e)), ft.TextButton("Закрыть", on_click=close_search)]), results_list], tight=True))
+                
+                page.overlay.append(search_dialog)
+                search_dialog.open = True
+                page.update()
+
+            def open_settings(e):
+                name_field = ft.TextField(label="Новое имя", value=current_name)
+                pass_field = ft.TextField(label="Новый пароль", password=True)
+                
+                def close_settings(e):
+                    settings_dialog.open = False
+                    page.update()
+                    
+                async def save_settings(e):
+                    nonlocal current_name
+                    try:
+                        if name_field.value.strip():
+                            await asyncio.to_thread(put_req, f"{DB_URL}/users/{current_uid}.json", {"display_name": name_field.value.strip()})
+                            current_name = name_field.value.strip(); page.snack_bar = ft.SnackBar(ft.Text("Имя обновлено")); page.snack_bar.open = True
+                        if pass_field.value.strip():
+                            res = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/accounts:update?key={API_KEY}", {"idToken": user_info['idToken'], "password": pass_field.value.strip()})
+                            if res.status_code == 200: page.snack_bar = ft.SnackBar(ft.Text("Пароль обновлен")); page.snack_bar.open = True
+                    except: pass
+                    settings_dialog.open = False
+                    page.update()
+                    await load_chats_sidebar()
+
+                settings_dialog = ft.AlertDialog(title=ft.Text("Настройки"), content=ft.Column([name_field, pass_field], tight=True), actions=[ft.TextButton("Закрыть", on_click=close_settings), ft.Button("Сохранить", on_click=lambda e: page.run_task(save_settings, e))])
+                
+                page.overlay.append(settings_dialog)
+                settings_dialog.open = True
+                page.update()
+
+            chat_area.content = ft.Column([
+                ft.Container(content=ft.Row([ft.IconButton(icon=ft.Icons.MENU, on_click=toggle_sidebar), active_chat_title]), padding=10),
+                chat_list,
+                ft.Container(content=ft.Row([new_message, send_button]), padding=10)
+            ], expand=True)
+
+            page.add(ft.Row([sidebar_container, chat_area], expand=True))
             page.update()
-
-        chat_area.content = ft.Column([
-            ft.Container(content=ft.Row([ft.IconButton(icon=ft.Icons.MENU, on_click=toggle_sidebar), active_chat_title]), padding=10),
-            chat_list,
-            ft.Container(content=ft.Row([new_message, send_button]), padding=10)
-        ], expand=True)
-
-        page.add(ft.Row([sidebar_container, chat_area], expand=True))
-        page.update()
-        page.run_task(switch_chat, "global", "Общий чат")
+            page.run_task(switch_chat, "global", "Общий чат")
+        except Exception as ex:
+            print(f"CRITICAL ERROR in build_main_layout: {ex}")
 
     async def init_app():
         nonlocal user_info, current_email, current_uid, current_name
