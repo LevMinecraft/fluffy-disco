@@ -9,7 +9,7 @@ import webbrowser
 # ==========================================
 # 1. НАСТРОЙКА FIREBASE И ВЕРСИЙ
 # ==========================================
-CURRENT_VERSION = 1  # ВАША ТЕКУЩАЯ ВЕРСИЯ (меняйте при каждом релизе)
+CURRENT_VERSION = 1
 
 config = {
     "apiKey": "AIzaSyB4Ari33PZQhU0DUFU_yiqzFc5VwGnmbTI",
@@ -65,15 +65,17 @@ def main(page: ft.Page):
     def show_maintenance():
         page.clean()
         page.overlay.clear()
-        page.vertical_alignment = ft.MainAxisAlignment.CENTER
-        page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
         page.add(
             ft.SafeArea(
-                ft.Column([
-                    ft.Text("🛠️", size=80),
-                    ft.Text("Технические работы.", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
-                    ft.Text("Скоро все починим!", size=20, text_align=ft.TextAlign.CENTER),
-                ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER, expand=True),
+                ft.Container(
+                    content=ft.Column([
+                        ft.Text("🛠️", size=80),
+                        ft.Text("Технические работы.", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
+                        ft.Text("Скоро все починим!", size=20, text_align=ft.TextAlign.CENTER),
+                    ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                    alignment=ft.alignment.center,
+                    expand=True
+                ),
                 expand=True
             )
         )
@@ -83,8 +85,6 @@ def main(page: ft.Page):
     def show_outdated():
         page.clean()
         page.overlay.clear()
-        page.vertical_alignment = ft.MainAxisAlignment.CENTER
-        page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
         
         try:
             url = db.child("settings").child("apk_url").get().val() or "https://github.com/"
@@ -93,13 +93,17 @@ def main(page: ft.Page):
 
         page.add(
             ft.SafeArea(
-                ft.Column([
-                    ft.Text("⚠️", size=80),
-                    ft.Text("Версия устарела", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
-                    ft.Text("Пожалуйста, установите обновление, чтобы продолжить.", text_align=ft.TextAlign.CENTER, size=16),
-                    ft.Container(height=20),
-                    ft.Button("Скачать обновление", on_click=lambda e: page.launch_url(url), width=250, height=50)
-                ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER, expand=True),
+                ft.Container(
+                    content=ft.Column([
+                        ft.Text("⚠️", size=80),
+                        ft.Text("Версия устарела", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
+                        ft.Text("Пожалуйста, установите обновление, чтобы продолжить.", text_align=ft.TextAlign.CENTER, size=16),
+                        ft.Container(height=20),
+                        ft.Button("Скачать обновление", on_click=lambda e: page.launch_url(url), width=250, height=50)
+                    ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                    alignment=ft.alignment.center,
+                    expand=True
+                ),
                 expand=True
             )
         )
@@ -109,11 +113,10 @@ def main(page: ft.Page):
     def show_login():
         page.clean()
         page.overlay.clear()
-        page.vertical_alignment = ft.MainAxisAlignment.CENTER
-        page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
 
-        email_input = ft.TextField(label="Email", expand=True)
-        pass_input = ft.TextField(label="Пароль", password=True, can_reveal_password=True, expand=True)
+        # Убираем expand=True, задаем фиксированную ширину
+        email_input = ft.TextField(label="Email", width=300)
+        pass_input = ft.TextField(label="Пароль", password=True, can_reveal_password=True, width=300)
         
         def login_click(e):
             nonlocal user_info, current_email, current_uid, current_name
@@ -150,20 +153,25 @@ def main(page: ft.Page):
                 page.snack_bar.open = True
                 page.update()
 
-        # Идеальное центрирование
+        # Оборачиваем в Container с alignment=center
         page.add(
             ft.SafeArea(
-                ft.Column([
-                    ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
-                    ft.Container(height=20),
-                    email_input,
-                    pass_input,
-                    ft.Container(height=10),
-                    ft.Row([
-                        ft.Button("Войти", on_click=login_click, expand=True, height=45),
-                        ft.Button("Регистрация", on_click=register_click, expand=True, height=45)
-                    ], alignment=ft.MainAxisAlignment.CENTER)
-                ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER, expand=True),
+                ft.Container(
+                    content=ft.Column([
+                        ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
+                        ft.Container(height=20),
+                        email_input,
+                        ft.Container(height=10),
+                        pass_input,
+                        ft.Container(height=20),
+                        ft.Row([
+                            ft.Button("Войти", on_click=login_click, width=140, height=45),
+                            ft.Button("Регистрация", on_click=register_click, width=140, height=45)
+                        ], alignment=ft.MainAxisAlignment.CENTER)
+                    ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                    alignment=ft.alignment.center,
+                    expand=True
+                ),
                 expand=True
             )
         )
@@ -172,7 +180,6 @@ def main(page: ft.Page):
     # --- ПОИСК ПОЛЬЗОВАТЕЛЕЙ ---
     def open_search_dialog(e):
         search_input = ft.TextField(label="Введите никнейм", expand=True)
-        # Ограничиваем высоту, чтобы кнопка "Закрыть" была видна
         results_list = ft.ListView(expand=True, spacing=10, height=150)
         
         def start_dm(uid, name):
@@ -212,7 +219,7 @@ def main(page: ft.Page):
                     ft.Divider(height=1),
                     results_list
                 ], tight=True),
-                width=280 # Фиксированная ширина
+                width=280
             ),
             actions=[ft.TextButton("Закрыть", on_click=lambda e: (setattr(search_dialog, 'open', False), page.update()))]
         )
@@ -227,7 +234,7 @@ def main(page: ft.Page):
         nonlocal active_stream
         page.clean()
         page.overlay.clear()
-        page.vertical_alignment = ft.MainAxisAlignment.START # Сбрасываем центрирование для чата
+        page.vertical_alignment = ft.MainAxisAlignment.START
 
         chat_list = ft.ListView(expand=True, spacing=10, auto_scroll=True)
         all_messages = []
@@ -285,7 +292,6 @@ def main(page: ft.Page):
 
         theme_btn.on_click = toggle_theme
 
-        # Настройки аккаунта
         name_field = ft.TextField(label="Новое имя", value=current_name)
         pass_field = ft.TextField(label="Новый пароль", password=True, can_reveal_password=True)
         
@@ -335,7 +341,6 @@ def main(page: ft.Page):
             settings_dialog.open = True
             page.update()
 
-        # ИСПРАВЛЕНИЕ БД: явные пути для отправки
         def send_click(e):
             text = new_message.value.strip()
             if not text:
@@ -425,7 +430,6 @@ def main(page: ft.Page):
             try: active_stream.close()
             except: pass
         
-        # Подписка на поток (чтение)
         if chat_id == "global":
             active_stream = db.child("messages").stream(on_message_added)
         else:
@@ -435,13 +439,11 @@ def main(page: ft.Page):
     # --- ПРОВЕРКА ОБНОВЛЕНИЙ И ТЕХРАБОТ ---
     def check_app_status(message=None):
         try:
-            # Проверка техработ
             val_maint = db.child("settings").child("maintenance").get().val()
             if val_maint == 1 or val_maint == "1":
                 show_maintenance()
                 return
 
-            # Проверка версии
             latest_ver = db.child("settings").child("latest_version").get().val()
             apk_url = db.child("settings").child("apk_url").get().val()
 
@@ -453,7 +455,6 @@ def main(page: ft.Page):
                     show_outdated()
                     return
                 elif diff > 0 and message is None and apk_url:
-                    # Мягкое обновление (предупреждение)
                     page.snack_bar = ft.SnackBar(
                         content=ft.Row([
                             ft.Text("Доступна новая версия!"),
@@ -463,7 +464,6 @@ def main(page: ft.Page):
                     page.snack_bar.open = True
                     page.update()
 
-            # Если всё ок — показываем вход
             if message is None:
                 show_login()
                 
@@ -472,10 +472,7 @@ def main(page: ft.Page):
             if message is None:
                 show_login()
 
-    # Первичная проверка
     check_app_status()
-
-    # Слушаем изменения техработ в реальном времени
     db.child("settings").child("maintenance").stream(check_app_status)
 
 if __name__ == "__main__":
