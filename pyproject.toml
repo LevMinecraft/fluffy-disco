@@ -25,3 +25,6 @@ theme_mode = "dark"
 [tool.flet.android.splash]
 icon_fit = "none"
 
+
+[tool.flet.web]
+dependencies = ["httpx", "oauthlib"]
