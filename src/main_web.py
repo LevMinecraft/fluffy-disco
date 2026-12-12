@@ -5,7 +5,14 @@ import flet as ft
 import datetime
 import asyncio
 import json
+import sys
 from pyodide.http import pyfetch
+
+# Подключаем localStorage браузера (только для веба)
+if sys.platform == "emscripten":
+    from js import localStorage
+else:
+    localStorage = None
 
 API_KEY = "AIzaSyB4Ari33PZQhU0DUFU_yiqzFc5VwGnmbTI"
 DB_URL = "https://messenger-8b3b0-default-rtdb.europe-west1.firebasedatabase.app"
@@ -21,6 +28,24 @@ def main(page: ft.Page):
     user_info, current_email, current_uid, current_name, active_chat_id = None, "", "", "", None
     is_maintenance = False
 
+    # --- РАБОТА С СЕССИЕЙ ---
+    def save_session(refresh_token, email, uid, name):
+        if localStorage:
+            data = {"refreshToken": refresh_token, "email": email, "uid": uid, "name": name}
+            localStorage.setItem("flet_messenger_session", json.dumps(data))
+
+    def load_session():
+        if localStorage:
+            data = localStorage.getItem("flet_messenger_session")
+            if data:
+                return json.loads(data)
+        return None
+
+    def clear_session():
+        if localStorage:
+            localStorage.removeItem("flet_messenger_session")
+
+    # --- СЕТЕВЫЕ ЗАПРОСЫ ---
     async def post_req(url, data):
         if is_maintenance: raise Exception("Идут технические работы")
         res = await pyfetch(url, method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(data))
@@ -40,7 +65,7 @@ def main(page: ft.Page):
     def show_maintenance():
         nonlocal active_chat_id, is_maintenance
         is_maintenance = True
-        active_chat_id = None  # Останавливаем все фоновые процессы
+        active_chat_id = None
         page.clean()
         page.add(
             ft.SafeArea(
@@ -72,11 +97,8 @@ def main(page: ft.Page):
 
         error_banner = ft.Container(
             content=ft.Text(error_msg if error_msg else "", color=ft.Colors.WHITE, text_align=ft.TextAlign.CENTER, size=14),
-            bgcolor=ft.Colors.RED_400,
-            padding=10,
-            border_radius=8,
-            visible=bool(error_msg),
-            width=300
+            bgcolor=ft.Colors.RED_400, padding=10, border_radius=8,
+            visible=bool(error_msg), width=300
         )
 
         def show_error(msg):
@@ -104,6 +126,7 @@ def main(page: ft.Page):
                 u_data = await u_res.json()
                 current_name = u_data["display_name"] if u_data and "display_name" in u_data else current_email.split("@")[0]
                 
+                save_session(data['refreshToken'], current_email, current_uid, current_name)
                 show_chat("global", "Общий чат")
             except Exception as ex:
                 show_error(str(ex))
@@ -129,6 +152,7 @@ def main(page: ft.Page):
                 current_name = current_email.split("@")[0]
                 
                 await put_req(f"{DB_URL}/users/{current_uid}.json", {"display_name": current_name})
+                save_session(data['refreshToken'], current_email, current_uid, current_name)
                 show_chat("global", "Общий чат")
             except Exception as ex:
                 show_error(str(ex))
@@ -170,6 +194,7 @@ def main(page: ft.Page):
             try:
                 if not await check_session():
                     active_chat_id = None
+                    clear_session()
                     show_login("Сессия устарела, зайдите еще раз!")
                     return
                 res = await get_req(f"{db_path}.json")
@@ -218,6 +243,11 @@ def main(page: ft.Page):
                 if name_field.value.strip():
                     await put_req(f"{DB_URL}/users/{current_uid}.json", {"display_name": name_field.value.strip()})
                     current_name = name_field.value.strip()
+                    # Обновляем имя в сохраненной сессии
+                    session = load_session()
+                    if session:
+                        session["name"] = current_name
+                        save_session(session["refreshToken"], session["email"], session["uid"], current_name)
                     page.snack_bar = ft.SnackBar(ft.Text("Имя обновлено!")); page.snack_bar.open = True
                 if pass_field.value.strip():
                     res = await post_req(f"https://identitytoolkit.googleapis.com/v1/accounts:update?key={API_KEY}", {"idToken": user_info['idToken'], "password": pass_field.value.strip()})
@@ -294,6 +324,7 @@ def main(page: ft.Page):
         def logout_click(e):
             nonlocal active_chat_id
             active_chat_id = None
+            clear_session() # Очищаем сессию при выходе
             show_login()
 
         app_bar = ft.Row([
@@ -313,16 +344,41 @@ def main(page: ft.Page):
         db_path = f"{DB_URL}/messages" if chat_id == "global" else f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages"
         page.run_task(poll_messages, chat_id, db_path, chat_list, all_messages, create_bubble)
 
+    # --- ИНИЦИАЛИЗАЦИЯ И АВТОВХОД ---
     async def init_app():
+        nonlocal user_info, current_email, current_uid, current_name
+        
+        # 1. Проверка техработ
         try:
             res = await pyfetch(f"{DB_URL}/settings/maintenance.json", method="GET")
             val = await res.json()
             if val == 1 or val == "1":
                 show_maintenance()
-            else:
-                show_login()
-        except:
-            show_login()
+                return
+        except: pass
+        
+        # 2. Проверка сохраненной сессии
+        session = load_session()
+        if session:
+            try:
+                # Обновляем токен, чтобы сессия не истекала через час
+                res = await post_req(f"https://securetoken.googleapis.com/v1/token?key={API_KEY}", {
+                    "grant_type": "refresh_token",
+                    "refresh_token": session["refreshToken"]
+                })
+                if res.status == 200:
+                    data = await res.json()
+                    user_info = {"idToken": data["id_token"]}
+                    current_email = session["email"]
+                    current_uid = session["uid"]
+                    current_name = session["name"]
+                    show_chat("global", "Общий чат")
+                    return
+            except: pass
+            # Если токен протух или аккаунт удален - очищаем и идем на вход
+            clear_session()
+        
+        show_login()
 
     page.run_task(init_app)
 
