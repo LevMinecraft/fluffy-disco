@@ -15,7 +15,7 @@ CURRENT_VERSION = 1
 config = {
     "apiKey": "AIzaSyB4Ari33PZQhU0DUFU_yiqzFc5VwGnmbTI",
     "authDomain": "messenger-8b3b0.firebaseapp.com",
-    "databaseURL": "https://messenger-8b3b0-default-rtdb.europe-west1.firebasedatabase.app",
+    "databaseURL": "wss://messenger-8b3b0-default-rtdb.europe-west1.firebasedatabase.app",
     "projectId": "messenger-8b3b0",
     "storageBucket": "messenger-8b3b0.firebasestorage.app",
     "messagingSenderId": "925229645716",
