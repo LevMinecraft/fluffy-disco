@@ -19,20 +19,49 @@ def main(page: ft.Page):
     page.theme_mode = ft.ThemeMode.DARK
 
     user_info, current_email, current_uid, current_name, active_chat_id = None, "", "", "", None
+    is_maintenance = False
 
     async def post_req(url, data):
+        if is_maintenance: raise Exception("Идут технические работы")
         res = await pyfetch(url, method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(data))
         return res
 
     async def get_req(url):
+        if is_maintenance: raise Exception("Идут технические работы")
         res = await pyfetch(url, method="GET")
         return res
 
     async def put_req(url, data):
+        if is_maintenance: raise Exception("Идут технические работы")
         res = await pyfetch(url, method="PUT", headers={"Content-Type": "application/json"}, body=json.dumps(data))
         return res
 
+    # --- ЭКРАН ТЕХНИЧЕСКИХ РАБОТ ---
+    def show_maintenance():
+        nonlocal active_chat_id, is_maintenance
+        is_maintenance = True
+        active_chat_id = None  # Останавливаем все фоновые процессы
+        page.clean()
+        page.add(
+            ft.SafeArea(
+                ft.Container(
+                    content=ft.Column([
+                        ft.Text("🛠️", size=80),
+                        ft.Text("Технические работы.", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
+                        ft.Text("Скоро все починим!", size=20, text_align=ft.TextAlign.CENTER),
+                    ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                    alignment=ft.Alignment.CENTER,
+                    expand=True
+                ),
+                expand=True
+            )
+        )
+        page.update()
+
+    # --- ЭКРАН АВТОРИЗАЦИИ ---
     def show_login(error_msg=None):
+        nonlocal is_maintenance
+        is_maintenance = False
         page.clean()
         email_input = ft.TextField(label="Email", width=300)
         pass_input = ft.TextField(label="Пароль", password=True, can_reveal_password=True, width=300)
@@ -125,6 +154,7 @@ def main(page: ft.Page):
         page.update()
 
     async def check_session():
+        if is_maintenance: return False
         try:
             res = await post_req(f"https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={API_KEY}", {"idToken": user_info['idToken']})
             if res.status != 200: return False
@@ -136,7 +166,7 @@ def main(page: ft.Page):
 
     async def poll_messages(chat_id, db_path, chat_list, all_messages, create_bubble_func):
         nonlocal active_chat_id
-        while active_chat_id == chat_id:
+        while active_chat_id == chat_id and not is_maintenance:
             try:
                 if not await check_session():
                     active_chat_id = None
@@ -152,11 +182,13 @@ def main(page: ft.Page):
                     chat_list.controls.clear()
                     for msg in all_messages: chat_list.controls.append(create_bubble_func(msg))
                     if chat_list.page: chat_list.update()
-            except Exception as e: print("Poll error:", e)
+            except Exception as e: 
+                print("Poll error:", e)
             await asyncio.sleep(2)
 
     def show_chat(chat_id, chat_title):
         nonlocal active_chat_id, current_name
+        if is_maintenance: return
         active_chat_id = chat_id
         page.clean()
         page.vertical_alignment = ft.MainAxisAlignment.START
@@ -245,10 +277,15 @@ def main(page: ft.Page):
 
         async def do_send(e):
             if not new_message.value.strip(): return
-            data = {"user": current_name, "email": current_email, "text": new_message.value.strip(), "timestamp": datetime.datetime.now().isoformat()}
-            if chat_id == "global": await post_req(f"{DB_URL}/messages.json", data)
-            else: await post_req(f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages.json", data)
-            new_message.value = ""; page.update()
+            try:
+                data = {"user": current_name, "email": current_email, "text": new_message.value.strip(), "timestamp": datetime.datetime.now().isoformat()}
+                if chat_id == "global": await post_req(f"{DB_URL}/messages.json", data)
+                else: await post_req(f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages.json", data)
+                new_message.value = ""; page.update()
+            except Exception as ex:
+                page.snack_bar = ft.SnackBar(ft.Text(f"Не отправлено: {ex}"), bgcolor=ft.Colors.RED_400)
+                page.snack_bar.open = True
+                page.update()
         
         def send_click(e): page.run_task(do_send, e)
         send_button.on_click = send_click
@@ -276,7 +313,18 @@ def main(page: ft.Page):
         db_path = f"{DB_URL}/messages" if chat_id == "global" else f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages"
         page.run_task(poll_messages, chat_id, db_path, chat_list, all_messages, create_bubble)
 
-    show_login()
+    async def init_app():
+        try:
+            res = await pyfetch(f"{DB_URL}/settings/maintenance.json", method="GET")
+            val = await res.json()
+            if val == 1 or val == "1":
+                show_maintenance()
+            else:
+                show_login()
+        except:
+            show_login()
+
+    page.run_task(init_app)
 
 if __name__ == "__main__":
     ft.run(main)
