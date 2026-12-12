@@ -192,8 +192,15 @@ def main(page: ft.Page):
         def open_search_dialog(e):
             search_input = ft.TextField(label="Введите никнейм")
             results_list = ft.Column(spacing=5, scroll=ft.ScrollMode.AUTO, visible=False)
-            def close_search(e): page.close(search_dialog)
-            def start_dm(uid, name): page.close(search_dialog); page.run_task(switch_chat, uid, name)
+            
+            def close_search(e):
+                search_dialog.open = False
+                page.update()
+                
+            def start_dm(uid, name):
+                search_dialog.open = False
+                page.update()
+                page.run_task(switch_chat, uid, name)
 
             async def do_search(e):
                 query = search_input.value.strip().lower(); results_list.controls.clear()
@@ -210,12 +217,19 @@ def main(page: ft.Page):
                 page.update()
 
             search_dialog = ft.AlertDialog(title=ft.Text("Поиск"), content=ft.Column([search_input, ft.Row([ft.Button("Найти", on_click=lambda e: page.run_task(do_search, e)), ft.TextButton("Закрыть", on_click=close_search)]), results_list], tight=True))
-            page.open(search_dialog)
+            
+            page.overlay.append(search_dialog)
+            search_dialog.open = True
+            page.update()
 
         def open_settings(e):
             name_field = ft.TextField(label="Новое имя", value=current_name)
             pass_field = ft.TextField(label="Новый пароль", password=True)
-            def close_settings(e): page.close(settings_dialog)
+            
+            def close_settings(e):
+                settings_dialog.open = False
+                page.update()
+                
             async def save_settings(e):
                 nonlocal current_name
                 try:
@@ -226,10 +240,15 @@ def main(page: ft.Page):
                         res = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/accounts:update?key={API_KEY}", {"idToken": user_info['idToken'], "password": pass_field.value.strip()})
                         if res.status_code == 200: page.snack_bar = ft.SnackBar(ft.Text("Пароль обновлен")); page.snack_bar.open = True
                 except: pass
-                page.close(settings_dialog); await load_chats_sidebar()
+                settings_dialog.open = False
+                page.update()
+                await load_chats_sidebar()
 
             settings_dialog = ft.AlertDialog(title=ft.Text("Настройки"), content=ft.Column([name_field, pass_field], tight=True), actions=[ft.TextButton("Закрыть", on_click=close_settings), ft.Button("Сохранить", on_click=lambda e: page.run_task(save_settings, e))])
-            page.open(settings_dialog)
+            
+            page.overlay.append(settings_dialog)
+            settings_dialog.open = True
+            page.update()
 
         chat_area.content = ft.Column([
             ft.Container(content=ft.Row([ft.IconButton(icon=ft.Icons.MENU, on_click=toggle_sidebar), active_chat_title]), padding=10),
