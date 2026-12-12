@@ -3,6 +3,8 @@ name = "messenger"
 version = "1.0.0"
 dependencies = [
     "flet",
+    "httpx",
+    "oauthlib",,
     "pyrebase4",
     "cryptography",
     "pyodide-http",
