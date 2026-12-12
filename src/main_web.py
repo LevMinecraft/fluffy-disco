@@ -8,25 +8,24 @@ import json
 import sys
 from pyodide.http import pyfetch
 
-# Безопасное подключение localStorage
+# Безопасное подключение localStorage (с двойной защитой)
+storage = None
 if sys.platform == "emscripten":
     import js
     try:
         storage = js.localStorage
-    except AttributeError:
+    except Exception:
         try:
             storage = js.window.localStorage
         except Exception:
-            storage = None
-else:
-    storage = None
+            pass
 
 API_KEY = "AIzaSyB4Ari33PZQhU0DUFU_yiqzFc5VwGnmbTI"
 DB_URL = "https://messenger-8b3b0-default-rtdb.europe-west1.firebasedatabase.app"
 CURRENT_VERSION = 1
 
 def main(page: ft.Page):
-    page.title = "Flet Messenger Web"
+    page.title = "Flet Messenger Web v2"
     page.padding = 10
     page.dark_theme = ft.Theme(color_scheme=ft.ColorScheme(primary="#FFA500", secondary="#FF8C00", surface="#0B132B", on_surface="white"))
     page.theme = ft.Theme(color_scheme=ft.ColorScheme(primary="#5A67D8", secondary="#9F7AEA", surface="#F0F2F5", on_surface="black"))
