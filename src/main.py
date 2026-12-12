@@ -63,8 +63,10 @@ def main(page: ft.Page):
                 build_main_layout()
             except Exception as ex: show_error(str(ex))
             finally:
-                if loading_ring.page is not None:
-                    loading_ring.visible = False; btn_login.disabled = False; btn_register.disabled = False; email_input.disabled = False; pass_input.disabled = False; page.update()
+                try:
+                    if loading_ring.page is not None:
+                        loading_ring.visible = False; btn_login.disabled = False; btn_register.disabled = False; email_input.disabled = False; pass_input.disabled = False; page.update()
+                except RuntimeError: pass
 
         async def do_register(e):
             nonlocal user_info, current_email, current_uid, current_name
@@ -78,8 +80,10 @@ def main(page: ft.Page):
                 build_main_layout()
             except Exception as ex: show_error(str(ex))
             finally:
-                if loading_ring.page is not None:
-                    loading_ring.visible = False; btn_login.disabled = False; btn_register.disabled = False; email_input.disabled = False; pass_input.disabled = False; page.update()
+                try:
+                    if loading_ring.page is not None:
+                        loading_ring.visible = False; btn_login.disabled = False; btn_register.disabled = False; email_input.disabled = False; pass_input.disabled = False; page.update()
+                except RuntimeError: pass
 
         btn_login.on_click = lambda e: (loading_ring.update(), page.run_task(do_login, e))
         btn_register.on_click = lambda e: (loading_ring.update(), page.run_task(do_register, e))
@@ -99,7 +103,6 @@ def main(page: ft.Page):
     def build_main_layout():
         page.clean(); page.padding = 0
         
-        # Сайдбар на мобильном выезжает (ширина 0 -> 260)
         sidebar = ft.Column(width=260, spacing=0)
         sidebar_container = ft.Container(content=sidebar, width=0, animate=ft.animation.Animation(300, ft.AnimationCurve.EASE_IN_OUT), bgcolor=ft.Colors.SURFACE_VARIANT)
         

@@ -98,8 +98,10 @@ def main(page: ft.Page):
                 build_main_layout()
             except Exception as ex: show_error(str(ex))
             finally:
-                if loading_ring.page is not None:
-                    loading_ring.visible = False; btn_login.disabled = False; btn_register.disabled = False; email_input.disabled = False; pass_input.disabled = False; page.update()
+                try:
+                    if loading_ring.page is not None:
+                        loading_ring.visible = False; btn_login.disabled = False; btn_register.disabled = False; email_input.disabled = False; pass_input.disabled = False; page.update()
+                except RuntimeError: pass
 
         async def do_register(e):
             nonlocal user_info, current_email, current_uid, current_name
@@ -116,8 +118,10 @@ def main(page: ft.Page):
                 build_main_layout()
             except Exception as ex: show_error(str(ex))
             finally:
-                if loading_ring.page is not None:
-                    loading_ring.visible = False; btn_login.disabled = False; btn_register.disabled = False; email_input.disabled = False; pass_input.disabled = False; page.update()
+                try:
+                    if loading_ring.page is not None:
+                        loading_ring.visible = False; btn_login.disabled = False; btn_register.disabled = False; email_input.disabled = False; pass_input.disabled = False; page.update()
+                except RuntimeError: pass
 
         btn_login.on_click = lambda e: (loading_ring.update(), page.run_task(do_login, e))
         btn_register.on_click = lambda e: (loading_ring.update(), page.run_task(do_register, e))
