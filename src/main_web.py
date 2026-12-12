@@ -33,6 +33,12 @@ def main(page: ft.Page):
         email_input = ft.TextField(label="Email", width=300)
         pass_input = ft.TextField(label="Пароль", password=True, can_reveal_password=True, width=300)
         
+        # Индикатор загрузки (изначально скрыт)
+        loading_ring = ft.ProgressRing(visible=False, width=40, height=40)
+        
+        btn_login = ft.Button("Войти", width=140, height=45)
+        btn_register = ft.Button("Регистрация", width=140, height=45)
+
         async def do_login(e):
             nonlocal user_info, current_email, current_uid, current_name
             try:
@@ -52,6 +58,13 @@ def main(page: ft.Page):
             except Exception as ex:
                 page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка: {str(ex)}"))
                 page.snack_bar.open = True
+            finally:
+                # Выключаем загрузку и возвращаем кнопки
+                loading_ring.visible = False
+                btn_login.disabled = False
+                btn_register.disabled = False
+                email_input.disabled = False
+                pass_input.disabled = False
                 page.update()
 
         async def do_register(e):
@@ -63,17 +76,58 @@ def main(page: ft.Page):
                 await client.put(f"{DB_URL}/users/{uid}.json", json={"display_name": email_input.value.split("@")[0]})
                 page.snack_bar = ft.SnackBar(ft.Text("Аккаунт создан! Теперь войдите."))
                 page.snack_bar.open = True
-                page.update()
             except Exception as ex:
                 page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка: {str(ex)}"))
                 page.snack_bar.open = True
+            finally:
+                loading_ring.visible = False
+                btn_login.disabled = False
+                btn_register.disabled = False
+                email_input.disabled = False
+                pass_input.disabled = False
                 page.update()
 
-        # Используем page.run_task для асинхронных обработчиков кнопок
-        def login_click(e): page.run_task(do_login, e)
-        def register_click(e): page.run_task(do_register, e)
+        def login_click(e):
+            # Включаем загрузку и блокируем кнопки
+            loading_ring.visible = True
+            btn_login.disabled = True
+            btn_register.disabled = True
+            email_input.disabled = True
+            pass_input.disabled = True
+            page.update()
+            page.run_task(do_login, e)
 
-        page.add(ft.SafeArea(ft.Container(content=ft.Column([ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD), ft.Container(height=20), email_input, ft.Container(height=10), pass_input, ft.Container(height=20), ft.Row([ft.Button("Войти", on_click=login_click, width=140, height=45), ft.Button("Регистрация", on_click=register_click, width=140, height=45)], alignment=ft.MainAxisAlignment.CENTER)], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER), alignment=ft.Alignment.CENTER, expand=True), expand=True))
+        def register_click(e):
+            loading_ring.visible = True
+            btn_login.disabled = True
+            btn_register.disabled = True
+            email_input.disabled = True
+            pass_input.disabled = True
+            page.update()
+            page.run_task(do_register, e)
+
+        btn_login.on_click = login_click
+        btn_register.on_click = register_click
+
+        page.add(
+            ft.SafeArea(
+                ft.Container(
+                    content=ft.Column([
+                        ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD), 
+                        ft.Container(height=20), 
+                        email_input, 
+                        ft.Container(height=10), 
+                        pass_input, 
+                        ft.Container(height=20), 
+                        ft.Row([btn_login, btn_register], alignment=ft.MainAxisAlignment.CENTER),
+                        ft.Container(height=20),
+                        loading_ring # Спиннер появляется здесь
+                    ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER), 
+                    alignment=ft.Alignment.CENTER, expand=True
+                ), 
+                expand=True
+            )
+        )
         page.update()
 
     async def poll_messages(chat_id, db_path, chat_list, all_messages, create_bubble_func):
