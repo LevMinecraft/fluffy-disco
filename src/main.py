@@ -223,7 +223,7 @@ def main(page: ft.Page):
             page.update()
 
         def open_settings(e):
-            name_field = ft.TextField(label="Новое имя", value=current_name)
+            name_field =ft.TextField(label="Новое имя", value=current_name)
             pass_field = ft.TextField(label="Новый пароль", password=True)
             
             def close_settings(e):
