@@ -4,7 +4,6 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 import flet as ft
 import datetime
 import pyrebase
-import webbrowser
 
 # ==========================================
 # 1. НАСТРОЙКА FIREBASE И ВЕРСИЙ
@@ -73,7 +72,7 @@ def main(page: ft.Page):
                         ft.Text("Технические работы.", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
                         ft.Text("Скоро все починим!", size=20, text_align=ft.TextAlign.CENTER),
                     ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
-                    alignment=ft.alignment.center,
+                    alignment=ft.Alignment.CENTER, # Исправлено
                     expand=True
                 ),
                 expand=True
@@ -101,7 +100,7 @@ def main(page: ft.Page):
                         ft.Container(height=20),
                         ft.Button("Скачать обновление", on_click=lambda e: page.launch_url(url), width=250, height=50)
                     ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
-                    alignment=ft.alignment.center,
+                    alignment=ft.Alignment.CENTER, # Исправлено
                     expand=True
                 ),
                 expand=True
@@ -167,7 +166,7 @@ def main(page: ft.Page):
                             ft.Button("Регистрация", on_click=register_click, width=140, height=45)
                         ], alignment=ft.MainAxisAlignment.CENTER)
                     ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
-                    alignment=ft.alignment.center,
+                    alignment=ft.Alignment.CENTER, # Исправлено
                     expand=True
                 ),
                 expand=True
@@ -175,10 +174,10 @@ def main(page: ft.Page):
         )
         page.update()
 
-    # --- ПОИСК ПОЛЬЗОВАТЕЛЕЙ (ИСПРАВЛЕННЫЙ) ---
+    # --- ПОИСК ПОЛЬЗОВАТЕЛЕЙ ---
     def open_search_dialog(e):
         search_input = ft.TextField(label="Введите никнейм", width=250)
-        results_list = ft.ListView(spacing=10, height=150) # Убрали expand=True
+        results_list = ft.ListView(spacing=10, height=150)
         
         def close_search(e):
             search_dialog.open = False
@@ -226,7 +225,7 @@ def main(page: ft.Page):
                 ], tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                 width=280
             ),
-            content_padding=ft.padding.all(15) # Уменьшаем внутренние отступы диалога
+            content_padding=ft.Padding.all(15) # Исправлено
         )
         
         if search_dialog not in page.overlay:
