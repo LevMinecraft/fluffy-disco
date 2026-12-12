@@ -39,11 +39,9 @@ except:
 # --- ФУНКЦИЯ ДЛЯ РАСШИФРОВКИ ОШИБОК FIREBASE ---
 def parse_firebase_error(ex):
     try:
-        # Пытаемся достать JSON с ошибкой из ответа Firebase
         error_json = json.loads(ex.args[1])
         error_msg = error_json['error']['message']
         
-        # Переводим коды ошибок на русский
         translations = {
             "EMAIL_NOT_FOUND": "Пользователь с таким email не найден.",
             "INVALID_PASSWORD": "Неверный пароль.",
@@ -56,7 +54,6 @@ def parse_firebase_error(ex):
         }
         return translations.get(error_msg, f"Ошибка: {error_msg}")
     except:
-        # Если не удалось распарсить, показываем общую ошибку
         return "Ошибка сети или неверные данные. Проверьте подключение."
 
 # ==========================================
@@ -158,7 +155,6 @@ def main(page: ft.Page):
 
                 show_chat("global", "Общий чат")
             except Exception as ex:
-                # Показываем понятную ошибку внизу экрана
                 err_msg = parse_firebase_error(ex)
                 page.snack_bar = ft.SnackBar(ft.Text(err_msg))
                 page.snack_bar.open = True
@@ -173,7 +169,6 @@ def main(page: ft.Page):
                 page.snack_bar.open = True
                 page.update()
             except Exception as ex:
-                # Показываем понятную ошибку внизу экрана
                 err_msg = parse_firebase_error(ex)
                 page.snack_bar = ft.SnackBar(ft.Text(err_msg))
                 page.snack_bar.open = True
@@ -207,6 +202,7 @@ def main(page: ft.Page):
         search_input = ft.TextField(label="Введите никнейм", width=250)
         results_list = ft.Column(spacing=5, scroll=ft.ScrollMode.AUTO, visible=False)
         
+        # ИСПРАВЛЕНИЕ: Выносим закрытие в отдельную функцию
         def close_search(e):
             search_dialog.open = False
             page.update()
@@ -259,6 +255,7 @@ def main(page: ft.Page):
                     search_input,
                     ft.Row([
                         ft.Button("Найти", on_click=search_user, width=110),
+                        # ИСПРАВЛЕНИЕ: Используем новую функцию
                         ft.TextButton("Закрыть", on_click=close_search)
                     ], alignment=ft.MainAxisAlignment.CENTER),
                     ft.Container(
@@ -481,7 +478,7 @@ def main(page: ft.Page):
             active_stream = db.child("messages").stream(on_message_added)
         else:
             dm_key = "_".join(sorted([current_uid, chat_id]))
-            active_stream = db.child("dms").child(dm_key).child("messages").stream(on_message_added)
+            active_stream = db.child("dms").child(dm_key).child("messages").stream(on_messge_added)
 
     # --- ПРОВЕРКА ОБНОВЛЕНИЙ И ТЕХРАБОТ ---
     def check_app_status(message=None):
