@@ -8,11 +8,18 @@ import json
 import sys
 from pyodide.http import pyfetch
 
-# Подключаем localStorage браузера
+# Безопасное подключение localStorage
 if sys.platform == "emscripten":
-    from js import localStorage
+    import js
+    try:
+        storage = js.localStorage
+    except AttributeError:
+        try:
+            storage = js.window.localStorage
+        except Exception:
+            storage = None
 else:
-    localStorage = None
+    storage = None
 
 API_KEY = "AIzaSyB4Ari33PZQhU0DUFU_yiqzFc5VwGnmbTI"
 DB_URL = "https://messenger-8b3b0-default-rtdb.europe-west1.firebasedatabase.app"
@@ -30,18 +37,28 @@ def main(page: ft.Page):
 
     # --- СЕССИЯ ---
     def save_session(refresh_token, email, uid, name):
-        if localStorage:
-            data = {"refreshToken": refresh_token, "email": email, "uid": uid, "name": name}
-            localStorage.setItem("flet_messenger_session", json.dumps(data))
+        if storage:
+            try:
+                data = {"refreshToken": refresh_token, "email": email, "uid": uid, "name": name}
+                storage.setItem("flet_messenger_session", json.dumps(data))
+            except Exception as e:
+                print("Ошибка сохранения сессии:", e)
 
     def load_session():
-        if localStorage:
-            data = localStorage.getItem("flet_messenger_session")
-            if data: return json.loads(data)
+        if storage:
+            try:
+                data = storage.getItem("flet_messenger_session")
+                if data: return json.loads(data)
+            except Exception as e:
+                print("Ошибка загрузки сессии:", e)
         return None
 
     def clear_session():
-        if localStorage: localStorage.removeItem("flet_messenger_session")
+        if storage:
+            try:
+                storage.removeItem("flet_messenger_session")
+            except Exception as e:
+                print("Ошибка очистки сессии:", e)
 
     # --- СЕТЕВЫЕ ЗАПРОСЫ С БЛОКИРОВКОЙ ---
     async def post_req(url, data):
@@ -294,7 +311,6 @@ def main(page: ft.Page):
             clear_session()
             show_login()
 
-        # ВЕРХНЯЯ ПАНЕЛЬ (исправлена верстка)
         app_bar = ft.Row([
             ft.IconButton(icon=ft.Icons.ARROW_BACK, on_click=lambda e: show_chat("global", "Общий чат"), visible=(chat_id != "global")),
             ft.Text(chat_title, size=18, weight=ft.FontWeight.BOLD, expand=True),
