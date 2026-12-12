@@ -1,0 +1,130 @@
+import sys
+if sys.platform == "emscripten":
+    import pyodide_http
+    pyodide_http.patch_all()
+
+import warnings
+warnings.filterwarnings("ignore", category=FutureWarning)
+
+import flet as ft
+import datetime
+import requests
+import asyncio
+import json
+
+API_KEY = "AIzaSyB4Ari33PZQhU0DUFU_yiqzFc5VwGnmbTI"
+DB_URL = "https://messenger-8b3b0-default-rtdb.europe-west1.firebasedatabase.app"
+CURRENT_VERSION = 1
+
+def main(page: ft.Page):
+    page.title = "Flet Messenger Web"
+    page.padding = 10
+    page.dark_theme = ft.Theme(color_scheme=ft.ColorScheme(primary="#FFA500", secondary="#FF8C00", surface="#0B132B", on_surface="white"))
+    page.theme = ft.Theme(color_scheme=ft.ColorScheme(primary="#5A67D8", secondary="#9F7AEA", surface="#F0F2F5", on_surface="black"))
+    page.theme_mode = ft.ThemeMode.DARK
+
+    user_info, current_email, current_uid, current_name, active_chat_id = None, "", "", "", None
+
+    def show_login():
+        page.clean()
+        email_input = ft.TextField(label="Email", width=300)
+        pass_input = ft.TextField(label="Пароль", password=True, can_reveal_password=True, width=300)
+        
+        def login_click(e):
+            nonlocal user_info, current_email, current_uid, current_name
+            try:
+                res = requests.post(f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={API_KEY}", json={"email": email_input.value, "password": pass_input.value, "returnSecureToken": True})
+                if res.status_code != 200: raise Exception(res.json()["error"]["message"])
+                data = res.json()
+                user_info = data
+                current_email = data['email']
+                current_uid = data['localId']
+                
+                u_res = requests.get(f"{DB_URL}/users/{current_uid}.json")
+                u_data = u_res.json()
+                current_name = u_data["display_name"] if u_data and "display_name" in u_data else current_email.split("@")[0]
+                
+                show_chat("global", "Общий чат")
+            except Exception as ex:
+                page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка: {str(ex)}"))
+                page.snack_bar.open = True
+                page.update()
+
+        def register_click(e):
+            try:
+                res = requests.post(f"https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={API_KEY}", json={"email": email_input.value, "password": pass_input.value, "returnSecureToken": True})
+                if res.status_code != 200: raise Exception(res.json()["error"]["message"])
+                uid = res.json()['localId']
+                requests.put(f"{DB_URL}/users/{uid}.json", json={"display_name": email_input.value.split("@")[0]})
+                page.snack_bar = ft.SnackBar(ft.Text("Аккаунт создан! Теперь войдите."))
+                page.snack_bar.open = True
+                page.update()
+            except Exception as ex:
+                page.snack_bar = ft.SnackBar(ft.Text(f"Ошибка: {str(ex)}"))
+                page.snack_bar.open = True
+                page.update()
+
+        page.add(ft.SafeArea(ft.Container(content=ft.Column([ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD), ft.Container(height=20), email_input, ft.Container(height=10), pass_input, ft.Container(height=20), ft.Row([ft.Button("Войти", on_click=login_click, width=140, height=45), ft.Button("Регистрация", on_click=register_click, width=140, height=45)], alignment=ft.MainAxisAlignment.CENTER)], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER), alignment=ft.Alignment.CENTER, expand=True), expand=True))
+        page.update()
+
+    async def poll_messages(chat_id, db_path, chat_list, all_messages, create_bubble_func):
+        nonlocal active_chat_id
+        while active_chat_id == chat_id:
+            try:
+                res = requests.get(f"{db_path}.json")
+                data = res.json()
+                if data:
+                    if isinstance(data, dict) and "text" not in data:
+                        all_messages.clear()
+                        sorted_msgs = sorted(data.values(), key=lambda x: x.get('timestamp', ''))
+                        for msg in sorted_msgs:
+                            if isinstance(msg, dict) and "text" in msg: all_messages.append(msg)
+                        chat_list.controls.clear()
+                        for msg in all_messages: chat_list.controls.append(create_bubble_func(msg))
+                        if chat_list.page: chat_list.update()
+            except Exception as e: print("Poll error:", e)
+            await asyncio.sleep(2)
+
+    def show_chat(chat_id, chat_title):
+        nonlocal active_chat_id
+        active_chat_id = chat_id
+        page.clean()
+        page.vertical_alignment = ft.MainAxisAlignment.START
+
+        chat_list = ft.ListView(expand=True, spacing=10, auto_scroll=True)
+        all_messages = []
+        new_message = ft.TextField(hint_text="Сообщение...", expand=True, on_submit=lambda e: send_click(e))
+        send_button = ft.Button("Отправить")
+
+        def create_bubble(data):
+            is_own = (data.get('email') == current_email)
+            try: time_str = datetime.datetime.fromisoformat(data.get('timestamp', '')).strftime("%H:%M")
+            except: time_str = ""
+            bg, txt_color, border = ("#FFA500", "black", None) if is_own else ("#1C2541", "white", ft.Border.all(1, "#FFA500")) if page.theme_mode == ft.ThemeMode.DARK else ("#5A67D8", "white", None) if is_own else ("white", "black", ft.Border.all(1, "#9F7AEA"))
+            return ft.Row([ft.Container(content=ft.Column([ft.Text(data.get('user', 'Гость'), size=12, weight=ft.FontWeight.BOLD, color=txt_color), ft.Text(data.get('text', ''), size=16, color=txt_color), ft.Text(time_str, size=10, color=txt_color, opacity=0.8)], spacing=2), bgcolor=bg, border=border, border_radius=15, padding=10)], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
+
+        def send_click(e):
+            if not new_message.value.strip(): return
+            data = {"user": current_name, "email": current_email, "text": new_message.value.strip(), "timestamp": datetime.datetime.now().isoformat()}
+            if chat_id == "global": requests.post(f"{DB_URL}/messages.json", json=data)
+            else: requests.post(f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages.json", json=data)
+            new_message.value = ""; page.update()
+        send_button.on_click = send_click
+
+        def logout_click(e):
+            nonlocal active_chat_id
+            active_chat_id = None
+            show_login()
+
+        app_bar = ft.Row([ft.IconButton(icon=ft.Icons.ARROW_BACK, on_click=lambda e: show_chat("global", "Общий чат"), visible=(chat_id != "global")), ft.Text(chat_title, size=18, weight=ft.FontWeight.BOLD, expand=True), ft.Row([ft.IconButton(icon=ft.Icons.LOGOUT, on_click=logout_click)])], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
+
+        page.add(ft.SafeArea(content=ft.Column([app_bar, ft.Divider(height=1), chat_list, ft.Row([new_message, send_button])], expand=True), expand=True))
+        page.update()
+
+        db_path = f"{DB_URL}/messages" if chat_id == "global" else f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages"
+        page.run_task(poll_messages, chat_id, db_path, chat_list, all_messages, create_bubble)
+
+    show_login()
+
+if __name__ == "__main__":
+    ft.run(main)
