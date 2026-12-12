@@ -72,7 +72,7 @@ def main(page: ft.Page):
                         ft.Text("Технические работы.", size=28, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
                         ft.Text("Скоро все починим!", size=20, text_align=ft.TextAlign.CENTER),
                     ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
-                    alignment=ft.Alignment.CENTER, # Исправлено
+                    alignment=ft.Alignment.CENTER,
                     expand=True
                 ),
                 expand=True
@@ -100,7 +100,7 @@ def main(page: ft.Page):
                         ft.Container(height=20),
                         ft.Button("Скачать обновление", on_click=lambda e: page.launch_url(url), width=250, height=50)
                     ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
-                    alignment=ft.Alignment.CENTER, # Исправлено
+                    alignment=ft.Alignment.CENTER,
                     expand=True
                 ),
                 expand=True
@@ -166,7 +166,7 @@ def main(page: ft.Page):
                             ft.Button("Регистрация", on_click=register_click, width=140, height=45)
                         ], alignment=ft.MainAxisAlignment.CENTER)
                     ], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
-                    alignment=ft.Alignment.CENTER, # Исправлено
+                    alignment=ft.Alignment.CENTER,
                     expand=True
                 ),
                 expand=True
@@ -174,10 +174,12 @@ def main(page: ft.Page):
         )
         page.update()
 
-    # --- ПОИСК ПОЛЬЗОВАТЕЛЕЙ ---
+    # --- ПОИСК ПОЛЬЗОВАТЕЛЕЙ (ДИНАМИЧЕСКИЙ РАЗМЕР) ---
     def open_search_dialog(e):
         search_input = ft.TextField(label="Введите никнейм", width=250)
-        results_list = ft.ListView(spacing=10, height=150)
+        
+        # Используем Column вместо ListView, изначально скрыт
+        results_list = ft.Column(spacing=5, scroll=ft.ScrollMode.AUTO, visible=False)
         
         def close_search(e):
             search_dialog.open = False
@@ -191,8 +193,12 @@ def main(page: ft.Page):
         def search_user(e):
             query = search_input.value.strip().lower()
             results_list.controls.clear()
+            
             if not query:
+                results_list.visible = False
+                page.update()
                 return
+                
             try:
                 all_users = db.child("users").get().val()
                 if all_users:
@@ -207,8 +213,17 @@ def main(page: ft.Page):
                                     on_click=lambda e, u=uid, n=data.get("display_name"): start_dm(u, n)
                                 )
                             )
+                
+                if results_list.controls:
+                    results_list.visible = True
+                else:
+                    results_list.controls.append(ft.Text("Ничего не найдено", text_align=ft.TextAlign.CENTER, width=250))
+                    results_list.visible = True
+                    
             except Exception as ex:
                 results_list.controls.append(ft.Text(f"Ошибка поиска: {ex}"))
+                results_list.visible = True
+                
             page.update()
 
         search_dialog = ft.AlertDialog(
@@ -220,12 +235,15 @@ def main(page: ft.Page):
                         ft.Button("Найти", on_click=search_user, width=110),
                         ft.TextButton("Закрыть", on_click=close_search)
                     ], alignment=ft.MainAxisAlignment.CENTER),
-                    ft.Divider(height=1),
-                    results_list
+                    # Обертка для результатов, которая не занимает место, пока скрыта
+                    ft.Container(
+                        content=results_list,
+                        padding=ft.Padding.only(top=10)
+                    )
                 ], tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                 width=280
             ),
-            content_padding=ft.Padding.all(15) # Исправлено
+            content_padding=ft.Padding.all(15)
         )
         
         if search_dialog not in page.overlay:
