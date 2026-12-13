@@ -22,7 +22,7 @@ DB_URL = "https://messenger-8b3b0-default-rtdb.europe-west1.firebasedatabase.app
 CURRENT_VERSION = 1
 
 def main(page: ft.Page):
-    page.title = "Flet Messenger Web"
+    page.title = "Aiva"
     page.padding = 0
     page.dark_theme = ft.Theme(color_scheme=ft.ColorScheme(primary="#FFA500", secondary="#FF8C00", surface="#0B132B", on_surface="white"))
     page.theme = ft.Theme(color_scheme=ft.ColorScheme(primary="#5A67D8", secondary="#9F7AEA", surface="#F0F2F5", on_surface="black"))
@@ -127,7 +127,7 @@ def main(page: ft.Page):
         btn_login.on_click = lambda e: (loading_ring.update(), page.run_task(do_login, e))
         btn_register.on_click = lambda e: (loading_ring.update(), page.run_task(do_register, e))
 
-        page.add(ft.SafeArea(ft.Container(content=ft.Column([ft.Text("Вход в Messenger", size=28, weight=ft.FontWeight.BOLD), ft.Container(height=20), email_input, ft.Container(height=10), pass_input, ft.Container(height=10), error_banner, ft.Container(height=10), ft.Row([btn_login, btn_register], alignment=ft.MainAxisAlignment.CENTER, spacing=10), ft.Container(height=20), loading_ring], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER), alignment=ft.Alignment.CENTER, expand=True), expand=True))
+        page.add(ft.SafeArea(ft.Container(content=ft.Column([ft.Text("Вход в Aiva", size=28, weight=ft.FontWeight.BOLD), ft.Container(height=20), email_input, ft.Container(height=10), pass_input, ft.Container(height=10), error_banner, ft.Container(height=10), ft.Row([btn_login, btn_register], alignment=ft.MainAxisAlignment.CENTER, spacing=10), ft.Container(height=20), loading_ring], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER), alignment=ft.Alignment.CENTER, expand=True), expand=True))
         page.update()
 
     async def check_session():
@@ -211,6 +211,8 @@ def main(page: ft.Page):
                 nonlocal active_chat_id
                 active_chat_id = chat_id
                 active_chat_title.value = title
+                try: clear_menu_button.visible = (chat_id != "global")
+                except Exception: pass
                 chat_list.controls.clear(); page.update()
                 await load_chats_sidebar()
                 db_path = f"{DB_URL}/messages" if chat_id == "global" else f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages"
@@ -329,8 +331,34 @@ def main(page: ft.Page):
                 settings_dialog.open = True
                 page.update()
 
+            async def do_clear_history(e):
+                chat_id = active_chat_id
+                clear_dialog.open = False
+                if not chat_id or chat_id == "global": return
+                try:
+                    await put_req(f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages.json", None)
+                    chat_list.controls.clear()
+                except Exception: pass
+                page.update()
+
+            def open_clear_dialog(e):
+                clear_dialog.open = True
+                page.update()
+
+            def close_clear_dialog(e):
+                clear_dialog.open = False
+                page.update()
+
+            clear_dialog = ft.AlertDialog(
+                title=ft.Text("Вы точно хотите очистить переписку с этим пользователем?"),
+                actions=[ft.Button("Удалить", on_click=do_clear_history, bgcolor=ft.Colors.RED_400, color="white"), ft.TextButton("Отмена", on_click=close_clear_dialog)],
+            )
+            page.overlay.append(clear_dialog)
+
+            clear_menu_button = ft.PopupMenuButton(icon=ft.Icons.MORE_VERT, visible=False, items=[ft.PopupMenuItem(text="Очистить историю", on_click=open_clear_dialog)])
+
             chat_area.content = ft.Column([
-                ft.Container(content=ft.Row([active_chat_title, ft.Icon(ft.Icons.MORE_VERT)]), padding=10, bgcolor=ft.Colors.with_opacity(0.05, ft.Colors.WHITE) if page.theme_mode == ft.ThemeMode.DARK else ft.Colors.with_opacity(0.05, ft.Colors.BLACK)),
+                ft.Container(content=ft.Row([active_chat_title, clear_menu_button]), padding=10, bgcolor=ft.Colors.with_opacity(0.05, ft.Colors.WHITE) if page.theme_mode == ft.ThemeMode.DARK else ft.Colors.with_opacity(0.05, ft.Colors.BLACK)),
                chat_list,
                 ft.Container(content=ft.Row([new_message, send_button]), padding=10)
             ], expand=True)

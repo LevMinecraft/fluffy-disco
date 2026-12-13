@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [tool.flet]
-product = "messenger"
+product = "Aiva"
 
 [tool.flet.app]
 path = "src"
