@@ -6,6 +6,7 @@ import flet as ft
 import datetime
 import asyncio
 import requests
+import json
 
 API_KEY = "AIzaSyB4Ari33PZQhU0DUFU_yiqzFc5VwGnmbTI"
 DB_URL = "https://messenger-8b3b0-default-rtdb.europe-west1.firebasedatabase.app"
@@ -24,6 +25,21 @@ def main(page: ft.Page):
     def post_req(url, data): return requests.post(url, json=data)
     def get_req(url): return requests.get(url)
     def put_req(url, data): return requests.put(url, json=data)
+
+    def save_session(token, email, uid, name):
+        try: page.client_storage.set("flet_messenger_session", json.dumps({"token": token, "email": email, "uid": uid, "name": name}))
+        except Exception: pass
+
+    def load_session():
+        try:
+            data = page.client_storage.get("flet_messenger_session")
+            if data: return json.loads(data)
+        except Exception: pass
+        return None
+
+    def clear_session():
+        try: page.client_storage.remove("flet_messenger_session")
+        except Exception: pass
 
     def show_maintenance():
         nonlocal active_chat_id, is_maintenance
@@ -61,6 +77,7 @@ def main(page: ft.Page):
                 user_info, current_email, current_uid = data, data['email'], data['localId']
                 u_data = (await asyncio.to_thread(get_req, f"{DB_URL}/users/{current_uid}.json")).json()
                 current_name = u_data["display_name"] if u_data and "display_name" in u_data else current_email.split("@")[0]
+                save_session(data['refreshToken'], current_email, current_uid, current_name)
                 build_main_layout()
             except Exception as ex: show_error(str(ex))
             finally:
@@ -77,7 +94,8 @@ def main(page: ft.Page):
                 data = res.json()
                 user_info, current_email, current_uid = data, data['email'], data['localId']
                 current_name = current_email.split("@")[0]
-                await asyncio.to_thread(put_req, f"{DB_URL}/users/{current_uid}.json", {"display_name": current_name})
+                save_session(data['refreshToken'], current_email, current_uid, current_name)
+                await asyncio.to_thread(put_req, f"{DB_URL}/users/{current_uid}.json", {"display_name": current_name, "email": current_email})
                 build_main_layout()
             except Exception as ex: show_error(str(ex))
             finally:
@@ -105,7 +123,12 @@ def main(page: ft.Page):
             if res.status_code == 400 and user_info.get("refreshToken"):
                 r = await asyncio.to_thread(post_req, f"https://securetoken.googleapis.com/v1/token?key={API_KEY}", {"grant_type": "refresh_token", "refresh_token": user_info["refreshToken"]})
                 if r.status_code == 200:
-                    user_info["idToken"] = r.json()["id_token"]
+                    _nd = r.json()
+                    user_info["idToken"] = _nd["id_token"]
+                    if _nd.get("refresh_token"):
+                        user_info["refreshToken"] = _nd["refresh_token"]
+                        _s = load_session()
+                        if _s: save_session(_nd["refresh_token"], _s["email"], _s["uid"], _s["name"])
                     return True
             return False
         except Exception:
@@ -135,7 +158,7 @@ def main(page: ft.Page):
                 try: time_str = datetime.datetime.fromisoformat(data.get('timestamp', '')).strftime("%H:%M")
                 except: time_str = ""
                 bg, txt_color, border = ("#FFA500", "black", None) if is_own else ("#1C2541", "white", ft.Border.all(1, "#FFA500")) if page.theme_mode == ft.ThemeMode.DARK else ("#5A67D8", "white", None) if is_own else ("white", "black", ft.Border.all(1, "#9F7AEA"))
-                return ft.Row([ft.Container(content=ft.Column([ft.Text(nick, size=12, color=txt_color), ft.Text(data.get('text', ''), size=16, color=txt_color), ft.Text(time_str, size=10, color=txt_color)], spacing=2), bgcolor=bg, border=border, border_radius=15, padding=10)], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
+                return ft.Row([ft.Container(content=ft.Column([ft.Text(nick, size=12, color=txt_color), ft.Text(data.get('text', ''), size=16, color=txt_color), ft.Text(time_str, size=10, color=txt_color)], spacing=2), bgcolor=bg, border=border, border_radius=15, padding=10)], wrap=True, alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START, run_alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
 
             async def load_chats_sidebar():
                 sidebar.controls.clear()
@@ -217,7 +240,7 @@ def main(page: ft.Page):
 
             def logout(e):
                 nonlocal active_chat_id
-                active_chat_id = None; show_login()
+                active_chat_id = None; clear_session(); show_login()
 
             def open_search_dialog(e):
                 search_input = ft.TextField(label="Введите никнейм")
@@ -298,6 +321,18 @@ def main(page: ft.Page):
             if (await asyncio.to_thread(get_req, f"{DB_URL}/settings/maintenance.json")).json() in [1, "1"]:
                 show_maintenance(); return
         except: pass
+        
+        session = load_session()
+        if session:
+            try:
+                res = await asyncio.to_thread(post_req, f"https://securetoken.googleapis.com/v1/token?key={API_KEY}", {"grant_type": "refresh_token", "refresh_token": session["token"]})
+                if res.status_code == 200:
+                    _nd = res.json()
+                    user_info = {"idToken": _nd["id_token"], "refreshToken": _nd.get("refresh_token", session["token"])}
+                    current_email, current_uid, current_name = session["email"], session["uid"], session["name"]
+                    build_main_layout(); return
+            except Exception: pass
+            clear_session()
         show_login()
 
     page.run_task(init_app)

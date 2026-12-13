@@ -114,7 +114,7 @@ def main(page: ft.Page):
                 user_info, current_email, current_uid = data, data['email'], data['localId']
                 current_name = current_email.split("@")[0]
                 
-                await put_req(f"{DB_URL}/users/{current_uid}.json", {"display_name": current_name})
+                await put_req(f"{DB_URL}/users/{current_uid}.json", {"display_name": current_name, "email": current_email})
                 save_session(data['refreshToken'], current_email, current_uid, current_name)
                 build_main_layout()
             except Exception as ex: show_error(str(ex))
@@ -132,12 +132,27 @@ def main(page: ft.Page):
 
     async def check_session():
         if is_maintenance: return False
+        if not user_info or "idToken" not in user_info: return False
         try:
-            res = await post_req(f"https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={API_KEY}", {"idToken": user_info['idToken']})
-            if res.status != 200: return False
-            data = await res.json()
-            return not ("users" not in data or len(data["users"]) == 0 or data["users"][0].get("disabled", False))
-        except: return False
+            res = await post_req(f"https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={API_KEY}", {"idToken": user_info["idToken"]})
+            if res.status == 200:
+                data = await res.json()
+                users = data.get("users") or []
+                if not users: return False
+                return not users[0].get("disabled", False)
+            if res.status == 400 and user_info.get("refreshToken"):
+                r = await post_req(f"https://securetoken.googleapis.com/v1/token?key={API_KEY}", {"grant_type": "refresh_token", "refresh_token": user_info["refreshToken"]})
+                if r.status == 200:
+                    _nd = await r.json()
+                    user_info["idToken"] = _nd["id_token"]
+                    if _nd.get("refresh_token"):
+                        user_info["refreshToken"] = _nd["refresh_token"]
+                        _s = load_session()
+                        if _s: save_session(_nd["refresh_token"], _s["email"], _s["uid"], _s["name"])
+                    return True
+            return False
+        except Exception:
+            return True
 
     def build_main_layout():
         try:
@@ -159,7 +174,7 @@ def main(page: ft.Page):
                 try: time_str = datetime.datetime.fromisoformat(data.get('timestamp', '')).strftime("%H:%M")
                 except: time_str = ""
                 bg, txt_color, border = ("#FFA500", "black", None) if is_own else ("#1C2541", "white", ft.Border.all(1, "#FFA500")) if page.theme_mode == ft.ThemeMode.DARK else ("#5A67D8", "white", None) if is_own else ("white", "black", ft.Border.all(1, "#9F7AEA"))
-                return ft.Row([ft.Container(content=ft.Column([ft.Text(nick, size=12, weight=ft.FontWeight.BOLD, color=txt_color), ft.Text(data.get('text', ''), size=16, color=txt_color), ft.Text(time_str, size=10, color=txt_color, opacity=0.8)], spacing=2), bgcolor=bg, border=border, border_radius=15, padding=10)], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
+                return ft.Row([ft.Container(content=ft.Column([ft.Text(nick, size=12, weight=ft.FontWeight.BOLD, color=txt_color), ft.Text(data.get('text', ''), size=16, color=txt_color), ft.Text(time_str, size=10, color=txt_color, opacity=0.8)], spacing=2), bgcolor=bg, border=border, border_radius=15, padding=10)], wrap=True, alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START, run_alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
 
             async def load_chats_sidebar():
                 sidebar.controls.clear()
@@ -338,7 +353,8 @@ def main(page: ft.Page):
             try:
                 res = await post_req(f"https://securetoken.googleapis.com/v1/token?key={API_KEY}", {"grant_type": "refresh_token", "refresh_token": session["token"]})
                 if res.status == 200:
-                    user_info = {"idToken": (await res.json())["id_token"]}
+                    _tok = await res.json()
+                    user_info = {"idToken": _tok["id_token"], "refreshToken": _tok.get("refresh_token", session["token"])}
                     current_email, current_uid, current_name = session["email"], session["uid"], session["name"]
                     build_main_layout(); return
             except: pass
