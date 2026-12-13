@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 import warnings
 warnings.filterwarnings("ignore", category=FutureWarning)
 
@@ -47,7 +48,7 @@ def main(page: ft.Page):
             error_banner.content.value = msg; error_banner.visible = True; page.update()
 
         async def do_login(e):
-            nonlocal user_info, current_email, current_uid, current_name
+            nonlocal user_info, current_email, curren_uid, current_name
             try:
                 res = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={API_KEY}", {"email": email_input.value, "password": pass_input.value, "returnSecureToken": True})
                 if res.status_code != 200:
@@ -105,8 +106,7 @@ def main(page: ft.Page):
             page.clean(); page.padding = 0
             
             sidebar = ft.Column(spacing=0)
-            # Заменили ft.Colors.SURFACE_VARIANT на HEX-код
-            sidebar_container = ft.Container(content=sidebar, width=0, bgcolor="#1C2541")
+            sidebar_container = ft.Container(content=sidebar, width=0, bgcolor=#1C2541")
             
             def toggle_sidebar(e):
                 sidebar_container.width = 260 if sidebar_container.width == 0 else 0
@@ -123,7 +123,7 @@ def main(page: ft.Page):
                 try: time_str = datetime.datetime.fromisoformat(data.get('timestamp', '')).strftime("%H:%M")
                 except: time_str = ""
                 bg, txt_color, border = ("#FFA500", "black", None) if is_own else ("#1C2541", "white", ft.Border.all(1, "#FFA500")) if page.theme_mode == ft.ThemeMode.DARK else ("#5A67D8", "white", None) if is_own else ("white", "black", ft.Border.all(1, "#9F7AEA"))
-                return ft.Row([ft.Container(content=ft.Column([ft.Text(data.get('user', 'Гост�'), size=12, color=txt_color), ft.Text(data.get('text', ''), size=16, color=txt_color), ft.Text(time_str, size=10, color=txt_color)], spacing=2), bgcolor=bg, border=border, border_radius=15, padding=10)], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
+                return ft.Row([ft.Container(content=ft.Column([ft.Text(data.get('user', 'Гость'), size=12, color=txt_color), ft.Text(data.get('text', ''), size=16, color=txt_color), ft.Text(time_str, size=10, color=txt_color)], spacing=2), bgcolor=bg, border=border, border_radius=15, padding=10)], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
 
             async def load_chats_sidebar():
                 sidebar.controls.clear()
@@ -169,7 +169,8 @@ def main(page: ft.Page):
                                 if isinstance(msg, dict) and "text" in msg: chat_list.controls.append(create_bubble(msg))
                             if chat_list.page: chat_list.update()
                     except: pass
-                    await asyncio.sleep(2
+                    await asyncio.sleep(2)
+
             async def do_send(e):
                 if not new_message.value.strip(): return
                 try:
@@ -217,7 +218,7 @@ def main(page: ft.Page):
                     except Exception as ex: results_list.controls.append(ft.Text(f"Ошибка: {ex}")); results_list.visible = True
                     page.update()
 
-                search_dialog = ft.AlertDialog(title=ft.Text("Поиск"), content=ft.Column([search_input, ft.Row([ft.Button("Найти", on_click=lambda e: page.run_task(do_search, e)), ft.TextButton("Закрыть", on_click=close_search)]), results_list], tight=True))
+                search_ialog = ft.AlertDialog(title=ft.Text("Поиск"), content=ft.Column([search_input, ft.Row([ft.Button("Найти", on_click=lambda e: page.run_task(do_search, e)), ft.TextButton("Закрыть", on_click=close_search)]), results_list], tight=True))
                 
                 page.overlay.append(search_dialog)
                 search_dialog.open = True
@@ -228,7 +229,7 @@ def main(page: ft.Page):
                 pass_field = ft.TextField(label="Новый пароль", password=True)
                 
                 def close_settings(e):
-                    settings_dialog.open = Fe
+                    settings_dialog.open = False
                     page.update()
                     
                 async def save_settings(e):

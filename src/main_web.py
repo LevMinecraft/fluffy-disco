@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 import warnings
 warnings.filterwarnings("ignore", category=FutureWarning)
 
@@ -143,7 +144,6 @@ def main(page: ft.Page):
             page.clean(); page.padding = 0
             
             sidebar = ft.Column(spacing=0)
-            # Заменили ft.Colors.SURFACE_VARIANT на HEX-код
             sidebar_container = ft.Container(content=sidebar, width=260, bgcolor="#1C2541")
             chat_area = ft.Container(expand=True)
             
@@ -298,7 +298,7 @@ def main(page: ft.Page):
 
             chat_area.content = ft.Column([
                 ft.Container(content=ft.Row([active_chat_title, ft.Icon(ft.Icons.MORE_VERT)]), padding=10, bgcolor=ft.Colors.with_opacity(0.05, ft.Colors.WHITE) if page.theme_mode == ft.ThemeMode.DARK else ft.Colors.with_opacity(0.05, ft.Colors.BLACK)),
-                chat_list,
+               chat_list,
                 ft.Container(content=ft.Row([new_message, send_button]), padding=10)
             ], expand=True)
 
