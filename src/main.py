@@ -474,7 +474,7 @@ def main(page: ft.Page):
             ], expand=True)
             chat_area.content = chat_view
 
-            page.add(ft.Row([sidebar_container, chat_area], expand=True))
+            page.add(ft.SafeArea(ft.Row([sidebar_container, chat_area], expand=True), expand=True))
             page.update()
             page.run_task(switch_chat, "global", "Общий чат")
             page.run_task(check_update)
