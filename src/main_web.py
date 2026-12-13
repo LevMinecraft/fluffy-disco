@@ -10,12 +10,61 @@ import sys
 from pyodide.http import pyfetch
 
 storage = None
+_idb_ok = False
 if sys.platform == "emscripten":
     import js
     try: storage = js.localStorage
     except Exception:
         try: storage = js.window.localStorage
         except Exception: pass
+    # на сайте Python работает в worker, где localStorage недоступен — используем IndexedDB
+    try:
+        from pyodide.code import eval_js as _eval_js
+    except Exception:
+        _eval_js = None
+    if _eval_js:
+        try:
+            _eval_js(r"""
+            (() => {
+                const openDb = () => new Promise((res, rej) => {
+                    const req = indexedDB.open("aivaSession", 1);
+                    req.onupgradeneeded = () => { try { req.result.createObjectStore("kv"); } catch (e) {} };
+                    req.onsuccess = () => res(req.result);
+                    req.onerror = () => rej(req.error);
+                });
+                globalThis.aivaIdbGet = async (k) => {
+                    const db = await openDb();
+                    return await new Promise((res) => {
+                        const tx = db.transaction("kv", "readonly");
+                        const g = tx.objectStore("kv").get(k);
+                        g.onsuccess = () => res(g.result === undefined ? null : g.result);
+                        g.onerror = () => res(null);
+                    });
+                };
+                globalThis.aivaIdbSet = async (k, v) => {
+                    const db = await openDb();
+                    return await new Promise((res) => {
+                        const tx = db.transaction("kv", "readwrite");
+                        tx.objectStore("kv").put(v, k);
+                        tx.oncomplete = () => res(true);
+                        tx.onerror = () => res(false);
+                    });
+                };
+                globalThis.aivaIdbDel = async (k) => {
+                    const db = await openDb();
+                    return await new Promise((res) => {
+                        const tx = db.transaction("kv", "readwrite");
+                        tx.objectStore("kv").delete(k);
+                        tx.oncomplete = () => res(true);
+                        tx.onerror = () => res(false);
+                    });
+                };
+                return true;
+            })()
+            """)
+            _idb_ok = hasattr(js, "aivaIdbGet")
+        except Exception:
+            _idb_ok = False
 
 API_KEY = "AIzaSyB4Ari33PZQhU0DUFU_yiqzFc5VwGnmbTI"
 DB_URL = "https://messenger-8b3b0-default-rtdb.europe-west1.firebasedatabase.app"
@@ -34,17 +83,31 @@ def main(page: ft.Page):
     is_maintenance = False
     verified_uids = set()
 
-    def save_session(token, email, uid, name):
-        if storage: storage.setItem("flet_messenger_session", json.dumps({"token": token, "email": email, "uid": uid, "name": name}))
+    SESSION_KEY = "flet_messenger_session"
 
-    def load_session():
+    async def save_session(token, email, uid, name):
+        _s = json.dumps({"token": token, "email": email, "uid": uid, "name": name})
+        if storage: storage.setItem(SESSION_KEY, _s)
+        if _idb_ok:
+            try: await js.aivaIdbSet(SESSION_KEY, _s)
+            except Exception: pass
+
+    async def load_session():
         if storage:
-            data = storage.getItem("flet_messenger_session")
+            data = storage.getItem(SESSION_KEY)
             if data: return json.loads(data)
+        if _idb_ok:
+            try:
+                data = await js.aivaIdbGet(SESSION_KEY)
+                if data: return json.loads(data)
+            except Exception: pass
         return None
 
-    def clear_session():
-        if storage: storage.removeItem("flet_messenger_session")
+    async def clear_session():
+        if storage: storage.removeItem(SESSION_KEY)
+        if _idb_ok:
+            try: await js.aivaIdbDel(SESSION_KEY)
+            except Exception: pass
 
     async def post_req(url, data):
         if is_maintenance: raise Exception("Технические работы")
@@ -76,7 +139,7 @@ def main(page: ft.Page):
             return False
         if flag in [1, "1"]:
             is_maintenance = True; active_chat_id = None
-            clear_session()
+            await clear_session()
             show_maintenance()
             return True
         return False
@@ -125,7 +188,7 @@ def main(page: ft.Page):
                 u_data = await (await get_req(f"{DB_URL}/users/{current_uid}.json")).json()
                 current_name = u_data["display_name"] if u_data and "display_name" in u_data else current_email.split("@")[0]
                 
-                save_session(data['refreshToken'], current_email, current_uid, current_name)
+                await save_session(data['refreshToken'], current_email, current_uid, current_name)
                 build_main_layout()
             except Exception as ex: show_error(str(ex))
             finally:
@@ -146,7 +209,7 @@ def main(page: ft.Page):
                 current_name = current_email.split("@")[0]
                 
                 await put_req(f"{DB_URL}/users/{current_uid}.json", {"display_name": current_name, "email": current_email})
-                save_session(data['refreshToken'], current_email, current_uid, current_name)
+                await save_session(data['refreshToken'], current_email, current_uid, current_name)
                 build_main_layout()
             except Exception as ex: show_error(str(ex))
             finally:
@@ -178,8 +241,8 @@ def main(page: ft.Page):
                     user_info["idToken"] = _nd["id_token"]
                     if _nd.get("refresh_token"):
                         user_info["refreshToken"] = _nd["refresh_token"]
-                        _s = load_session()
-                        if _s: save_session(_nd["refresh_token"], _s["email"], _s["uid"], _s["name"])
+                        _s = await load_session()
+                        if _s: await save_session(_nd["refresh_token"], _s["email"], _s["uid"], _s["name"])
                     return True
             return False
         except Exception:
@@ -211,7 +274,7 @@ def main(page: ft.Page):
 
             async def load_chats_sidebar():
                 sidebar.controls.clear()
-                sidebar.controls.append(ft.Container(content=ft.Column([ft.Text(current_name, size=20, weight=ft.FontWeight.BOLD, color="#FFFFFF" if page.theme_mode == ft.ThemeMode.DARK else "#2D3748"), ft.Row([ft.IconButton(icon=ft.Icons.SEARCH, on_click=open_search_dialog), ft.IconButton(icon=ft.Icons.LIGHT_MODE if page.theme_mode == ft.ThemeMode.DARK else ft.Icons.DARK_MODE, on_click=lambda e: page.run_task(toggle_theme)), ft.IconButton(icon=ft.Icons.SETTINGS, on_click=open_settings), ft.IconButton(icon=ft.Icons.LOGOUT, on_click=logout)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN, spacing=0)]), padding=15, bgcolor=ft.Colors.with_opacity(0.05, ft.Colors.WHITE) if page.theme_mode == ft.ThemeMode.DARK else ft.Colors.with_opacity(0.05, ft.Colors.BLACK)))
+                sidebar.controls.append(ft.Container(content=ft.Column([ft.Text(current_name, size=20, weight=ft.FontWeight.BOLD, color="#FFFFFF" if page.theme_mode == ft.ThemeMode.DARK else "#2D3748"), ft.Row([ft.IconButton(icon=ft.Icons.SEARCH, on_click=open_search_dialog), ft.IconButton(icon=ft.Icons.LIGHT_MODE if page.theme_mode == ft.ThemeMode.DARK else ft.Icons.DARK_MODE, on_click=lambda e: page.run_task(toggle_theme)), ft.IconButton(icon=ft.Icons.SETTINGS, on_click=open_settings), ft.IconButton(icon=ft.Icons.LOGOUT, on_click=lambda e: page.run_task(logout, e))], alignment=ft.MainAxisAlignment.SPACE_BETWEEN, spacing=0)]), padding=15, bgcolor=ft.Colors.with_opacity(0.05, ft.Colors.WHITE) if page.theme_mode == ft.ThemeMode.DARK else ft.Colors.with_opacity(0.05, ft.Colors.BLACK)))
                 
                 def go_global(e): page.run_task(switch_chat, "global", "Общий чат")
                 _fg = "#FFFFFF" if page.theme_mode == ft.ThemeMode.DARK else "#2D3748"
@@ -258,7 +321,7 @@ def main(page: ft.Page):
                     try:
                         if await maintenance_kick(): return
                         if not await check_session():
-                            active_chat_id = None; clear_session(); show_login("Сессия устарела!"); return
+                            active_chat_id = None; await clear_session(); show_login("Сессия устарела!"); return
                         try: users_map = await (await get_req(f"{DB_URL}/users.json")).json() or {}
                         except Exception: users_map = {}
                         data = await (await get_req(f"{db_path}.json")).json()
@@ -278,28 +341,6 @@ def main(page: ft.Page):
             SEND_COOLDOWN = 1.125  # кулдаун между сообщениями, секунд
             send_next_allowed = 0.0
             send_in_flight = False
-            ticker_running = False
-            cooldown_label = ft.Text("", size=12, color=ft.Colors.GREY)
-
-            async def cooldown_ticker():
-                nonlocal ticker_running
-                if ticker_running: return
-                ticker_running = True
-                try:
-                    while True:
-                        remaining = send_next_allowed - datetime.datetime.now().timestamp()
-                        if remaining <= 0: break
-                        cooldown_label.value = f"подожди {max(1, int(remaining))} с"
-                        try: page.update()
-                        except Exception: pass
-                        await asyncio.sleep(0.5)
-                finally:
-                    ticker_running = False
-                    cooldown_label.value = ""
-                    try:
-                        send_button.disabled = False
-                        page.update()
-                    except Exception: pass
 
             async def do_send(e):
                 nonlocal send_next_allowed, send_in_flight
@@ -308,8 +349,6 @@ def main(page: ft.Page):
                 if not new_message.value.strip(): return
                 send_next_allowed = now + SEND_COOLDOWN
                 send_in_flight = True
-                send_button.disabled = True
-                page.run_task(cooldown_ticker)
                 if await maintenance_kick():
                     send_in_flight = False
                     return
@@ -331,9 +370,9 @@ def main(page: ft.Page):
                 except Exception: pass
                 page.update(); await load_chats_sidebar(); page.run_task(switch_chat, active_chat_id, active_chat_title.value)
 
-            def logout(e):
+            async def logout(e):
                 nonlocal active_chat_id
-                active_chat_id = None; clear_session(); show_login()
+                active_chat_id = None; await clear_session(); show_login()
 
             def open_search_dialog(e):
                 search_input = ft.TextField(label="Введите никнейм", width=250)
@@ -382,8 +421,8 @@ def main(page: ft.Page):
                         if name_field.value.strip():
                             await put_req(f"{DB_URL}/users/{current_uid}.json", {"display_name": name_field.value.strip()})
                             current_name = name_field.value.strip()
-                            session = load_session()
-                            if session: save_session(session["token"], session["email"], session["uid"], current_name)
+                            session = await load_session()
+                            if session: await save_session(session["token"], session["email"], session["uid"], current_name)
                             page.snack_bar = ft.SnackBar(ft.Text("Имя обновлено!")); page.snack_bar.open = True
                         if pass_field.value.strip():
                             res = await post_req(f"https://identitytoolkit.googleapis.com/v1/accounts:update?key={API_KEY}", {"idToken": user_info['idToken'], "password": pass_field.value.strip()})
@@ -461,7 +500,7 @@ def main(page: ft.Page):
             chat_view = ft.Column([
                 ft.Container(content=ft.Row([ft.Container(content=active_chat_title, expand=True, on_click=lambda e: page.run_task(show_chat_info, e)), clear_menu_button]), padding=10, bgcolor=ft.Colors.with_opacity(0.05, ft.Colors.WHITE) if page.theme_mode == ft.ThemeMode.DARK else ft.Colors.with_opacity(0.05, ft.Colors.BLACK)),
                 chat_list,
-                ft.Container(content=ft.Row([new_message, send_button, cooldown_label]), padding=10)
+                ft.Container(content=ft.Row([new_message, send_button]), padding=10)
             ], expand=True)
             chat_area.content = chat_view
 
@@ -478,7 +517,7 @@ def main(page: ft.Page):
                 show_maintenance(); return
         except: pass
         
-        session = load_session()
+        session = await load_session()
         if session:
             try:
                 res = await post_req(f"https://securetoken.googleapis.com/v1/token?key={API_KEY}", {"grant_type": "refresh_token", "refresh_token": session["token"]})
@@ -486,8 +525,10 @@ def main(page: ft.Page):
                     _tok = await res.json()
                     user_info = {"idToken": _tok["id_token"], "refreshToken": _tok.get("refresh_token", session["token"])}
                     current_email, current_uid, current_name = session["email"], session["uid"], session["name"]
+                    await save_session(_tok.get("refresh_token", session["token"]), current_email, current_uid, current_name)
                     build_main_layout(); return
-            except: pass
+            except Exception:
+                show_login(); return
             clear_session()
         show_login()
 

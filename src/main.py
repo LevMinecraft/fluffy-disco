@@ -319,28 +319,6 @@ def main(page: ft.Page):
             SEND_COOLDOWN = 1.125  # кулдаун между сообщениями, секунд
             send_next_allowed = 0.0
             send_in_flight = False
-            ticker_running = False
-            cooldown_label = ft.Text("", size=12, color=ft.Colors.GREY)
-
-            async def cooldown_ticker():
-                nonlocal ticker_running
-                if ticker_running: return
-                ticker_running = True
-                try:
-                    while True:
-                        remaining = send_next_allowed - datetime.datetime.now().timestamp()
-                        if remaining <= 0: break
-                        cooldown_label.value = f"подожди {max(1, int(remaining))} с"
-                        try: page.update()
-                        except Exception: pass
-                        await asyncio.sleep(0.5)
-                finally:
-                    ticker_running = False
-                    cooldown_label.value = ""
-                    try:
-                        send_button.disabled = False
-                        page.update()
-                    except Exception: pass
 
             async def do_send(e):
                 nonlocal send_next_allowed, send_in_flight
@@ -349,8 +327,6 @@ def main(page: ft.Page):
                 if not new_message.value.strip(): return
                 send_next_allowed = now + SEND_COOLDOWN
                 send_in_flight = True
-                send_button.disabled = True
-                page.run_task(cooldown_ticker)
                 if await maintenance_kick():
                     send_in_flight = False
                     return
@@ -494,7 +470,7 @@ def main(page: ft.Page):
             chat_view = ft.Column([
                 ft.Container(content=ft.Row([ft.IconButton(icon=ft.Icons.MENU, on_click=toggle_sidebar), ft.Container(content=active_chat_title, expand=True, on_click=lambda e: page.run_task(show_chat_info, e)), clear_menu_button]), padding=10),
                 chat_list,
-                ft.Container(content=ft.Row([new_message, send_button, cooldown_label]), padding=10)
+                ft.Container(content=ft.Row([new_message, send_button]), padding=10)
             ], expand=True)
             chat_area.content = chat_view
 
@@ -520,8 +496,10 @@ def main(page: ft.Page):
                     _nd = res.json()
                     user_info = {"idToken": _nd["id_token"], "refreshToken": _nd.get("refresh_token", session["token"])}
                     current_email, current_uid, current_name = session["email"], session["uid"], session["name"]
+                    await save_session(_nd.get("refresh_token", session["token"]), current_email, current_uid, current_name)
                     build_main_layout(); return
-            except Exception: pass
+            except Exception:
+                show_login(); return
             await clear_session()
         show_login()
 
