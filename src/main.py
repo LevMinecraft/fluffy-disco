@@ -56,6 +56,73 @@ def main(page: ft.Page):
         if checked:
             raise Exception("Такая почта не существует: домен не принимает письма. Проверьте адрес.")
 
+    async def send_verify_email():
+        # письмо с подтверждением почты через Firebase
+        try:
+            res = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key={API_KEY}", {"requestType": "VERIFY_EMAIL", "idToken": user_info["idToken"]})
+            return res.status_code == 200
+        except Exception:
+            return False
+
+    async def get_email_verified():
+        # проверяет, подтвердил ли пользователь почту (accounts:lookup)
+        try:
+            res = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={API_KEY}", {"idToken": user_info["idToken"]})
+            if res.status_code == 200:
+                users = res.json().get("users") or []
+                return bool(users and users[0].get("emailVerified"))
+            if res.status_code == 400 and user_info.get("refreshToken"):
+                r = await asyncio.to_thread(post_req, f"https://securetoken.googleapis.com/v1/token?key={API_KEY}", {"grant_type": "refresh_token", "refresh_token": user_info["refreshToken"]})
+                if r.status_code == 200:
+                    _nd = r.json()
+                    user_info["idToken"] = _nd["id_token"]
+                    if _nd.get("refresh_token"): user_info["refreshToken"] = _nd["refresh_token"]
+                    res2 = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={API_KEY}", {"idToken": user_info["idToken"]})
+                    if res2.status_code == 200:
+                        users2 = res2.json().get("users") or []
+                        return bool(users2 and users2[0].get("emailVerified"))
+            return False
+        except Exception:
+            raise Exception("Не удалось проверить подтверждение — проверьте интернет и попробуйте снова")
+
+    def show_verify_screen(notice=None):
+        page.clean(); page.padding = 10
+        _tc = "#FFFFFF" if page.theme_mode == ft.ThemeMode.DARK else "#2D3748"
+        _sc = "#8B9BB4" if page.theme_mode == ft.ThemeMode.DARK else "#6B7280"
+        notice_text = ft.Text(notice if notice else f"Мы отправили письмо с подтверждением на {current_email}.\nОткройте его и нажмите кнопку подтверждения, затем нажмите «Я подтвердил».", size=15, color=_sc, text_align=ft.TextAlign.CENTER)
+        btn_check = ft.Button("Я подтвердил", width=220, height=45, bgcolor=ft.Colors.BLUE_400, color="white")
+        btn_resend = ft.TextButton("Отправить письмо заново")
+        btn_exit = ft.TextButton("Выйти")
+
+        async def verify_check(e):
+            try:
+                if await get_email_verified():
+                    build_main_layout()
+                    return
+                notice_text.value = "Почта ещё не подтверждена. Проверьте письмо (и папку «Спам»), подтвердите и попробуйте ещё раз."
+                page.update()
+            except Exception as ex:
+                notice_text.value = str(ex)
+                page.update()
+
+        async def resend_verify(e):
+            ok = await send_verify_email()
+            notice_text.value = "Письмо отправлено заново — проверьте почту." if ok else "Не удалось отправить письмо. Попробуйте позже."
+            page.update()
+
+        async def verify_logout(e):
+            nonlocal active_chat_id
+            active_chat_id = None
+            await clear_session()
+            show_login()
+
+        btn_check.on_click = lambda e: page.run_task(verify_check, e)
+        btn_resend.on_click = lambda e: page.run_task(resend_verify, e)
+        btn_exit.on_click = lambda e: page.run_task(verify_logout, e)
+
+        page.add(ft.SafeArea(ft.Container(content=ft.Column([ft.Text("Подтверждение почты", size=24, weight=ft.FontWeight.BOLD, color=_tc), ft.Container(height=10), notice_text, ft.Container(height=15), btn_check, ft.Container(height=5), btn_resend, btn_exit], horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.CENTER), alignment=ft.Alignment.CENTER, expand=True), expand=True))
+        page.update()
+
     session_store = None
     try:
         session_store = ft.SharedPreferences()
@@ -189,6 +256,9 @@ def main(page: ft.Page):
                 u_data = (await asyncio.to_thread(get_req, f"{DB_URL}/users/{current_uid}.json")).json()
                 current_name = u_data["display_name"] if u_data and "display_name" in u_data else current_email.split("@")[0]
                 await save_session(data['refreshToken'], current_email, current_uid, current_name)
+                if not await get_email_verified():
+                    show_verify_screen()
+                    return
                 build_main_layout()
             except Exception as ex: show_error(str(ex))
             finally:
@@ -209,7 +279,8 @@ def main(page: ft.Page):
                 current_name = current_email.split("@")[0]
                 await save_session(data['refreshToken'], current_email, current_uid, current_name)
                 await asyncio.to_thread(put_req, f"{DB_URL}/users/{current_uid}.json", {"display_name": current_name, "email": current_email})
-                build_main_layout()
+                _vok = await send_verify_email()
+                show_verify_screen(None if _vok else "Не удалось отправить письмо с подтверждением. Нажмите «Отправить письмо заново».")
             except Exception as ex: show_error(str(ex))
             finally:
                 try:
@@ -523,6 +594,8 @@ def main(page: ft.Page):
                     user_info = {"idToken": _nd["id_token"], "refreshToken": _nd.get("refresh_token", session["token"])}
                     current_email, current_uid, current_name = session["email"], session["uid"], session["name"]
                     await save_session(_nd.get("refresh_token", session["token"]), current_email, current_uid, current_name)
+                    if not await get_email_verified():
+                        show_verify_screen(); return
                     build_main_layout(); return
             except Exception:
                 show_login(); return
