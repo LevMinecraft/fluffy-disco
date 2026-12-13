@@ -355,7 +355,7 @@ def main(page: ft.Page):
             )
             page.overlay.append(clear_dialog)
 
-            clear_menu_button = ft.PopupMenuButton(icon=ft.Icons.MORE_VERT, visible=False, items=[ft.PopupMenuItem(text="Очистить историю", on_click=open_clear_dialog)])
+            clear_menu_button = ft.PopupMenuButton(icon=ft.Icons.MORE_VERT, visible=False, items=[ft.PopupMenuItem(content=ft.Text("Очистить историю"), on_click=open_clear_dialog)])
 
             chat_area.content = ft.Column([
                 ft.Container(content=ft.Row([active_chat_title, clear_menu_button]), padding=10, bgcolor=ft.Colors.with_opacity(0.05, ft.Colors.WHITE) if page.theme_mode == ft.ThemeMode.DARK else ft.Colors.with_opacity(0.05, ft.Colors.BLACK)),

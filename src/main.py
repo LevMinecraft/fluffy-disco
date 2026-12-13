@@ -329,7 +329,7 @@ def main(page: ft.Page):
             )
             page.overlay.append(clear_dialog)
 
-            clear_menu_button = ft.PopupMenuButton(icon=ft.Icons.MORE_VERT, visible=False, items=[ft.PopupMenuItem(text="Очистить историю", on_click=open_clear_dialog)])
+            clear_menu_button = ft.PopupMenuButton(icon=ft.Icons.MORE_VERT, visible=False, items=[ft.PopupMenuItem(content=ft.Text("Очистить историю"), on_click=open_clear_dialog)])
 
             chat_area.content = ft.Column([
                 ft.Container(content=ft.Row([ft.IconButton(icon=ft.Icons.MENU, on_click=toggle_sidebar), active_chat_title, clear_menu_button]), padding=10),
