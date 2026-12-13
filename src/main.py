@@ -48,7 +48,7 @@ def main(page: ft.Page):
             error_banner.content.value = msg; error_banner.visible = True; page.update()
 
         async def do_login(e):
-            nonlocal user_info, current_email, curren_uid, current_name
+            nonlocal user_info, current_email, current_uid, current_name
             try:
                 res = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={API_KEY}", {"email": email_input.value, "password": pass_input.value, "returnSecureToken": True})
                 if res.status_code != 200:
@@ -95,7 +95,7 @@ def main(page: ft.Page):
     async def check_session():
         if is_maintenance: return False
         try:
-            res = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={API_KEY}", {"idToken": user_info['idToken']})
+            res = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/acounts:lookup?key={API_KEY}", {"idToken": user_info['idToken']})
             if res.status_code != 200: return False
             data = res.json()
             return not ("users" not in data or len(data["users"]) == 0 or data["users"][0].get("disabled", False))
@@ -106,7 +106,7 @@ def main(page: ft.Page):
             page.clean(); page.padding = 0
             
             sidebar = ft.Column(spacing=0)
-            sidebar_container = ft.Container(content=sidebar, width=0, bgcolor=#1C2541")
+            sidebar_container = ft.Container(content=sidebar, width=0, bgcolor="#1C2541")
             
             def toggle_sidebar(e):
                 sidebar_container.width = 260 if sidebar_container.width == 0 else 0
@@ -212,13 +212,13 @@ def main(page: ft.Page):
                         if all_users:
                             for uid, data in all_users.items():
                                 if uid != current_uid and query in data.get("display_name", "").lower():
-                                    results_list.controls.append(ft.ListTile(title=ft.Text(data.get("display_name", "Неизвестный")), on_click=lambda e, u=uid, n=data.get("display_name"): start_dm(u, n)))
+                                    results_list.controls.append(ft.ListTie(title=ft.Text(data.get("display_name", "Неизвестный")), on_click=lambda e, u=uid, n=data.get("display_name"): start_dm(u, n)))
                         if not results_list.controls: results_list.controls.append(ft.Text("Ничего не найдено"))
                         results_list.visible = True
                     except Exception as ex: results_list.controls.append(ft.Text(f"Ошибка: {ex}")); results_list.visible = True
                     page.update()
 
-                search_ialog = ft.AlertDialog(title=ft.Text("Поиск"), content=ft.Column([search_input, ft.Row([ft.Button("Найти", on_click=lambda e: page.run_task(do_search, e)), ft.TextButton("Закрыть", on_click=close_search)]), results_list], tight=True))
+                search_dialog = ft.AlertDialog(title=ft.Text("Поиск"), content=ft.Column([search_input, ft.Row([ft.Button("Найти", on_click=lambda e: page.run_task(do_search, e)), ft.TextButton("Закрыть", on_click=close_search)]), results_list], tight=True))
                 
                 page.overlay.append(search_dialog)
                 search_dialog.open = True
