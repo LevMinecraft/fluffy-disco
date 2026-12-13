@@ -48,6 +48,19 @@ def main(page: ft.Page):
         page.add(ft.SafeArea(ft.Container(content=ft.Column([ft.Text("🛠️", size=80), ft.Text("Технические работы.", size=28, weight=ft.FontWeight.BOLD), ft.Text("Скоро все починим!", size=20)], alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER), alignment=ft.Alignment.CENTER, expand=True), expand=True))
         page.update()
 
+    async def maintenance_kick():
+        nonlocal is_maintenance
+        try:
+            flag = (await asyncio.to_thread(get_req, f"{DB_URL}/settings/maintenance.json")).json()
+        except Exception:
+            return False
+        if flag in [1, "1"]:
+            is_maintenance = True; active_chat_id = None
+            clear_session()
+            show_maintenance()
+            return True
+        return False
+
     def show_login(error_msg=None):
         nonlocal is_maintenance
         is_maintenance = False
@@ -65,6 +78,7 @@ def main(page: ft.Page):
 
         async def do_login(e):
             nonlocal user_info, current_email, current_uid, current_name
+            if await maintenance_kick(): return
             try:
                 res = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={API_KEY}", {"email": email_input.value, "password": pass_input.value, "returnSecureToken": True})
                 if res.status_code != 200:
@@ -88,6 +102,7 @@ def main(page: ft.Page):
 
         async def do_register(e):
             nonlocal user_info, current_email, current_uid, current_name
+            if await maintenance_kick(): return
             try:
                 res = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={API_KEY}", {"email": email_input.value, "password": pass_input.value, "returnSecureToken": True})
                 if res.status_code != 200: raise Exception(res.json().get("error", {}).get("message", "Ошибка регистрации"))
@@ -204,6 +219,7 @@ def main(page: ft.Page):
                 nonlocal active_chat_id
                 while active_chat_id == chat_id and not is_maintenance:
                     try:
+                        if await maintenance_kick(): return
                         if not await check_session():
                             active_chat_id = None; clear_session(); show_login("Сессия устарела!"); return
                         try: users_map = (await asyncio.to_thread(get_req, f"{DB_URL}/users.json")).json() or {}
@@ -224,6 +240,7 @@ def main(page: ft.Page):
 
             async def do_send(e):
                 if not new_message.value.strip(): return
+                if await maintenance_kick(): return
                 try:
                     data = {"user": current_name, "uid": current_uid, "email": current_email, "text": new_message.value.strip(), "timestamp": datetime.datetime.now().isoformat()}
                     if active_chat_id == "global": await asyncio.to_thread(post_req, f"{DB_URL}/messages.json", data)
