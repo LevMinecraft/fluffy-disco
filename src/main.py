@@ -154,6 +154,8 @@ def main(page: ft.Page):
                                     other_name = all_users.get(other_uid, {}).get("display_name", "Неизвестный")
                                     def go_dm(e, u=other_uid, n=other_name): sidebar_container.width = 0; page.update(); page.run_task(switch_chat, u, n)
                                     sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.PERSON), title=ft.Text(other_name), on_click=go_dm))
+                    if active_chat_id and active_chat_id != "global" and (not dms_data or not any(current_uid in k and active_chat_id in k for k in (dms_data or {}).keys())):
+                        sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.PERSON), title=ft.Text(active_chat_title.value or "Диалог")))
                 except: pass
                 sidebar.update()
 
@@ -161,7 +163,7 @@ def main(page: ft.Page):
                 nonlocal active_chat_id
                 active_chat_id = chat_id
                 active_chat_title.value = title
-                chat_list.controls.clear(); chat_list.update()
+                chat_list.controls.clear(); page.update()
                 await load_chats_sidebar()
                 db_path = f"{DB_URL}/messages" if chat_id == "global" else f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages"
                 page.run_task(poll_messages, chat_id, db_path)
@@ -178,6 +180,11 @@ def main(page: ft.Page):
                             for msg in sorted(data.values(), key=lambda x: x.get('timestamp', '')):
                                 if isinstance(msg, dict) and "text" in msg: chat_list.controls.append(create_bubble(msg))
                             if chat_list.page: chat_list.update()
+                        else:
+                            if chat_list.page and not chat_list.controls:
+                                hint = "Начните переписку — это личный диалог" if active_chat_id != "global" else "Сообщений пока нет — напишите первым!"
+                                chat_list.controls.append(ft.Container(content=ft.Text(hint, size=14, color="#8B9BB4" if page.theme_mode == ft.ThemeMode.DARK else "#6B7280", text_align=ft.TextAlign.CENTER), alignment=ft.Alignment.CENTER))
+                                chat_list.update()
                     except: pass
                     await asyncio.sleep(2)
 

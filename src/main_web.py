@@ -180,6 +180,8 @@ def main(page: ft.Page):
                                     is_active = (active_chat_id == other_uid)
                                     bg_col = ft.Colors.BLUE_900 if is_active and page.theme_mode == ft.ThemeMode.DARK else (ft.Colors.BLUE_100 if is_active else None)
                                     sidebar.controls.append(ft.ListTile(leading=ft.CircleAvatar(content=ft.Text(other_name[0].upper() if other_name else "?")), title=ft.Text(other_name), bgcolor=bg_col, on_click=go_dm))
+                    if active_chat_id and active_chat_id != "global" and (not dms_data or not any(current_uid in k and active_chat_id in k for k in (dms_data or {}).keys())):
+                        sidebar.controls.append(ft.ListTile(leading=ft.CircleAvatar(content=ft.Text(active_chat_title.value[0].upper() if active_chat_title.value else "?")), title=ft.Text(active_chat_title.value or "Диалог")))
                 except Exception as ex: print("Ошибка сайдбара:", ex)
                 sidebar.update()
 
@@ -187,7 +189,7 @@ def main(page: ft.Page):
                 nonlocal active_chat_id
                 active_chat_id = chat_id
                 active_chat_title.value = title
-                chat_list.controls.clear(); chat_list.update()
+                chat_list.controls.clear(); page.update()
                 await load_chats_sidebar()
                 db_path = f"{DB_URL}/messages" if chat_id == "global" else f"{DB_URL}/dms/{'_'.join(sorted([current_uid, chat_id]))}/messages"
                 page.run_task(poll_messages, chat_id, db_path)
@@ -204,6 +206,11 @@ def main(page: ft.Page):
                             for msg in sorted(data.values(), key=lambda x: x.get('timestamp', '')):
                                 if isinstance(msg, dict) and "text" in msg: chat_list.controls.append(create_bubble(msg))
                             if chat_list.page: chat_list.update()
+                        else:
+                            if chat_list.page and not chat_list.controls:
+                                hint = "Начните переписку — это личный диалог" if active_chat_id != "global" else "Сообщений пока нет — напишите первым!"
+                                chat_list.controls.append(ft.Container(content=ft.Text(hint, size=14, color="#8B9BB4" if page.theme_mode == ft.ThemeMode.DARK else "#6B7280", text_align=ft.TextAlign.CENTER), alignment=ft.Alignment.CENTER))
+                                chat_list.update()
                     except Exception: pass
                     await asyncio.sleep(2)
 
