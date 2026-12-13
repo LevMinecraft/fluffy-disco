@@ -94,12 +94,22 @@ def main(page: ft.Page):
 
     async def check_session():
         if is_maintenance: return False
+        if not user_info or "idToken" not in user_info: return False
         try:
-            res = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/acounts:lookup?key={API_KEY}", {"idToken": user_info['idToken']})
-            if res.status_code != 200: return False
-            data = res.json()
-            return not ("users" not in data or len(data["users"]) == 0 or data["users"][0].get("disabled", False))
-        except: return False
+            res = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={API_KEY}", {"idToken": user_info["idToken"]})
+            if res.status_code == 200:
+                data = res.json()
+                users = data.get("users") or []
+                if not users: return False
+                return not users[0].get("disabled", False)
+            if res.status_code == 400 and user_info.get("refreshToken"):
+                r = await asyncio.to_thread(post_req, f"https://securetoken.googleapis.com/v1/token?key={API_KEY}", {"grant_type": "refresh_token", "refresh_token": user_info["refreshToken"]})
+                if r.status_code == 200:
+                    user_info["idToken"] = r.json()["id_token"]
+                    return True
+            return False
+        except Exception:
+            return True
 
     def build_main_layout():
         try:
@@ -212,7 +222,7 @@ def main(page: ft.Page):
                         if all_users:
                             for uid, data in all_users.items():
                                 if uid != current_uid and query in data.get("display_name", "").lower():
-                                    results_list.controls.append(ft.ListTie(title=ft.Text(data.get("display_name", "Неизвестный")), on_click=lambda e, u=uid, n=data.get("display_name"): start_dm(u, n)))
+                                    results_list.controls.append(ft.ListTile(title=ft.Text(data.get("display_name", "Неизвестный")), on_click=lambda e, u=uid, n=data.get("display_name"): start_dm(u, n)))
                         if not results_list.controls: results_list.controls.append(ft.Text("Ничего не найдено"))
                         results_list.visible = True
                     except Exception as ex: results_list.controls.append(ft.Text(f"Ошибка: {ex}")); results_list.visible = True
