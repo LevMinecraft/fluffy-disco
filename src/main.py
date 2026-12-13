@@ -32,6 +32,7 @@ def main(page: ft.Page):
     user_info, current_email, current_uid, current_name, active_chat_id = None, "", "", "", None
     is_maintenance = False
     verified_uids = set()
+    admin_uid = ""  # uid администратора — берётся из БД: settings/admin_uid
 
     def post_req(url, data): return requests.post(url, json=data)
     def get_req(url): return requests.get(url)
@@ -106,21 +107,42 @@ def main(page: ft.Page):
         btn_check = ft.Button("Я подтвердил", width=220, height=45, bgcolor=ft.Colors.BLUE_400, color="white")
         btn_resend = ft.TextButton("Отправить письмо заново")
         btn_exit = ft.TextButton("Выйти")
+        btn_request = ft.TextButton("Оставить заявку на проверку")
 
         async def verify_check(e):
             try:
-                if await get_email_verified():
-                    build_main_layout()
-                    return
-                notice_text.value = "Почта ещё не подтверждена. Проверьте письмо (и папки «Спам»/«Рассылки»), подтвердите и попробуйте ещё раз."
-                page.update()
+                _ev = await get_email_verified()
             except Exception as ex:
                 notice_text.value = str(ex)
                 page.update()
+                return
+            if _ev or await is_admin_approved() or (admin_uid and current_uid == admin_uid):
+                build_main_layout()
+                return
+            notice_text.value = "Почта ещё не подтверждена. Если письмо не приходит — нажмите «Оставить заявку на проверку», администратор подтвердит вручную."
+            page.update()
 
         async def resend_verify(e):
             ok, _verr = await send_verify_email()
             notice_text.value = "Письмо отправлено заново — проверьте почту (и папки «Спам»/«Рассылки»)." if ok else (_verr or "Не удалось отправить письмо. Попробуйте позже.")
+            page.update()
+
+        async def submit_verify_request(e):
+            try:
+                await asyncio.to_thread(put_req, f"{DB_URL}/verify_requests/{current_uid}.json", {"email": current_email, "uid": current_uid, "name": current_name, "requested_at": datetime.datetime.now().isoformat(), "status": "pending"})
+                try:
+                    _au = (await asyncio.to_thread(get_req, f"{DB_URL}/settings/admin_uid.json")).json()
+                    _admin = str(_au or "")
+                except Exception:
+                    _admin = ""
+                if _admin and _admin != current_uid:
+                    try:
+                        _dm = f"{DB_URL}/dms/{'_'.join(sorted([current_uid, _admin]))}/messages.json"
+                        await asyncio.to_thread(post_req, _dm, {"user": current_name, "uid": current_uid, "email": current_email, "text": f"Заявка на подтверждение почты: {current_email} (uid: {current_uid})", "timestamp": datetime.datetime.now().isoformat()})
+                    except Exception: pass
+                notice_text.value = "Заявка отправлена администратору — почта и uid переданы. После ручного подтверждения войдите по кнопке «Я подтвердил» или перезапустите приложение."
+            except Exception:
+                notice_text.value = "Не удалось отправить заявку — проверьте интернет и попробуйте снова."
             page.update()
 
         async def verify_logout(e):
@@ -131,9 +153,10 @@ def main(page: ft.Page):
 
         btn_check.on_click = lambda e: page.run_task(verify_check, e)
         btn_resend.on_click = lambda e: page.run_task(resend_verify, e)
+        btn_request.on_click = lambda e: page.run_task(submit_verify_request, e)
         btn_exit.on_click = lambda e: page.run_task(verify_logout, e)
 
-        page.add(ft.SafeArea(ft.Container(content=ft.Column([ft.Text("Подтверждение почты", size=24, weight=ft.FontWeight.BOLD, color=_tc), ft.Container(height=10), notice_text, ft.Container(height=15), btn_check, ft.Container(height=5), btn_resend, btn_exit], horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.CENTER), alignment=ft.Alignment.CENTER, expand=True), expand=True))
+        page.add(ft.SafeArea(ft.Container(content=ft.Column([ft.Text("Подтверждение почты", size=24, weight=ft.FontWeight.BOLD, color=_tc), ft.Container(height=10), notice_text, ft.Container(height=15), btn_check, ft.Container(height=5), btn_resend, btn_request, btn_exit], horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.CENTER), alignment=ft.Alignment.CENTER, expand=True), expand=True))
         page.update()
 
     session_store = None
@@ -343,7 +366,7 @@ def main(page: ft.Page):
             error_banner.content.value = msg; error_banner.visible = True; page.update()
 
         async def do_login(e):
-            nonlocal user_info, current_email, current_uid, current_name
+            nonlocal user_info, current_email, current_uid, current_name, admin_uid
             if await maintenance_kick(): return
             try:
                 res = await asyncio.to_thread(post_req, f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={API_KEY}", {"email": email_input.value, "password": pass_input.value, "returnSecureToken": True})
@@ -358,7 +381,8 @@ def main(page: ft.Page):
                 u_data = (await asyncio.to_thread(get_req, f"{DB_URL}/users/{current_uid}.json")).json()
                 current_name = u_data["display_name"] if u_data and "display_name" in u_data else current_email.split("@")[0]
                 await save_session(data['refreshToken'], current_email, current_uid, current_name)
-                if not await get_email_verified():
+                await load_admin_uid()
+                if not (await get_email_verified() or await is_admin_approved() or (admin_uid and current_uid == admin_uid)):
                     show_verify_screen()
                     return
                 build_main_layout()
@@ -420,6 +444,28 @@ def main(page: ft.Page):
         except Exception:
             return True
 
+    async def is_admin_approved():
+        # подтверждение почты через БД: uid есть в settings/verified — письмо не требуется
+        try:
+            raw = (await asyncio.to_thread(get_req, f"{DB_URL}/settings/verified.json")).json()
+        except Exception:
+            return False
+        _uids = set()
+        try:
+            if isinstance(raw, str): _uids = {u.strip() for u in raw.split(",") if u.strip()}
+            elif isinstance(raw, dict): _uids = {str(u) for u in raw.keys()}
+            elif isinstance(raw, list): _uids = {str(u) for u in raw}
+        except Exception: pass
+        return current_uid in _uids
+
+    async def load_admin_uid():
+        nonlocal admin_uid
+        try:
+            _au = (await asyncio.to_thread(get_req, f"{DB_URL}/settings/admin_uid.json")).json()
+            admin_uid = str(_au or "")
+        except Exception:
+            admin_uid = ""
+
     def build_main_layout():
         try:
             page.clean(); page.padding = 0
@@ -459,6 +505,8 @@ def main(page: ft.Page):
                 _gtc = "#FFFFFF" if _is_g else _fg
                 sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.GROUPS, color=_gtc), title=ft.Text("Общий чат", color=_gtc), bgcolor=_gbg, on_click=go_global))
                 sidebar.controls.append(ft.Divider(height=1))
+                if admin_uid and current_uid == admin_uid:
+                    sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.VERIFIED, color=_fg), title=ft.Text("Заявки на проверку", color=_fg), on_click=lambda e: page.run_task(open_requests, e)))
 
                 try:
                     dms_data = (await asyncio.to_thread(get_req, f"{DB_URL}/dms.json")).json()
@@ -612,6 +660,53 @@ def main(page: ft.Page):
                 settings_dialog.open = True
                 page.update()
 
+            async def open_requests(e):
+                # панель администратора: список заявок на подтверждение почты
+                try:
+                    sidebar_container.width = 0
+                    page.update()
+                except Exception: pass
+                try:
+                    data = (await asyncio.to_thread(get_req, f"{DB_URL}/verify_requests.json")).json() or {}
+                except Exception:
+                    data = {}
+                pending = []
+                if isinstance(data, dict):
+                    for rid, info in data.items():
+                        if isinstance(info, dict) and (info.get("status") or "pending") == "pending":
+                            pending.append((str(rid), str(info.get("email") or ""), str(info.get("uid") or rid), str(info.get("requested_at") or "")))
+                rows = []
+                if not pending:
+                    rows.append(ft.Text("Новых заявок нет.", size=14))
+                for rid, em, u, ts in pending:
+                    async def _approve(e2, r=rid, u2=u, em2=em):
+                        try:
+                            raw = (await asyncio.to_thread(get_req, f"{DB_URL}/settings/verified.json")).json()
+                            if isinstance(raw, str): parts = [p.strip() for p in raw.split(",") if p.strip()]
+                            elif isinstance(raw, dict): parts = [str(p) for p in raw.keys()]
+                            elif isinstance(raw, list): parts = [str(p) for p in raw]
+                            else: parts = []
+                            if u2 not in parts: parts.append(u2)
+                            await asyncio.to_thread(put_req, f"{DB_URL}/settings/verified.json", ",".join(parts))
+                            await asyncio.to_thread(put_req, f"{DB_URL}/verify_requests/{r}.json", {"email": em2, "uid": u2, "status": "approved", "requested_at": ts})
+                            req_dialog.open = False; page.update()
+                        except Exception:
+                            pass
+                    async def _reject(e2, r=rid, u2=u, em2=em):
+                        try:
+                            await asyncio.to_thread(put_req, f"{DB_URL}/verify_requests/{r}.json", {"email": em2, "uid": u2, "status": "rejected", "requested_at": ts})
+                            req_dialog.open = False; page.update()
+                        except Exception:
+                            pass
+                    rows.append(ft.Container(content=ft.Column([ft.Text(em, size=14, weight=ft.FontWeight.BOLD), ft.Text(f"uid: {u}", size=12, color="#8B9BB4")], spacing=2), border=ft.Border.all(1, "#3A4A6B" if page.theme_mode == ft.ThemeMode.DARK else "#E2E8F0"), border_radius=8, padding=8))
+                    rows.append(ft.Row([ft.Button("Подтвердить", on_click=lambda e2, f=_approve: page.run_task(f, e2), bgcolor=ft.Colors.BLUE_400, color="white"), ft.TextButton("Отклонить", on_click=lambda e2, f=_reject: page.run_task(f, e2))], spacing=10))
+                def close_req(e2):
+                    req_dialog.open = False; page.update()
+                req_dialog = ft.AlertDialog(title=ft.Text("Заявки на проверку"), content=ft.Container(content=ft.Column(rows, scroll=ft.ScrollMode.AUTO, tight=True), width=340), actions=[ft.TextButton("Закрыть", on_click=close_req)])
+                page.overlay.append(req_dialog)
+                req_dialog.open = True
+                page.update()
+
             async def do_clear_history(e):
                 chat_id = active_chat_id
                 clear_dialog.open = False
@@ -681,7 +776,7 @@ def main(page: ft.Page):
             print(f"CRITICAL ERROR in build_main_layout: {ex}")
 
     async def init_app():
-        nonlocal user_info, current_email, current_uid, current_name
+        nonlocal user_info, current_email, current_uid, current_name, admin_uid
         try:
             if (await asyncio.to_thread(get_req, f"{DB_URL}/settings/maintenance.json")).json() in [1, "1"]:
                 show_maintenance(); return
@@ -696,7 +791,8 @@ def main(page: ft.Page):
                     user_info = {"idToken": _nd["id_token"], "refreshToken": _nd.get("refresh_token", session["token"])}
                     current_email, current_uid, current_name = session["email"], session["uid"], session["name"]
                     await save_session(_nd.get("refresh_token", session["token"]), current_email, current_uid, current_name)
-                    if not await get_email_verified():
+                    await load_admin_uid()
+                    if not (await get_email_verified() or await is_admin_approved() or (admin_uid and current_uid == admin_uid)):
                         show_verify_screen(); return
                     build_main_layout(); return
             except Exception:
