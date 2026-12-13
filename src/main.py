@@ -8,6 +8,8 @@ import asyncio
 import requests
 import json
 import re
+import os
+import tempfile
 
 API_KEY = "AIzaSyB4Ari33PZQhU0DUFU_yiqzFc5VwGnmbTI"
 DB_URL = "https://messenger-8b3b0-default-rtdb.europe-west1.firebasedatabase.app"
@@ -188,14 +190,104 @@ def main(page: ft.Page):
         def later(e):
             update_dialog.open = False
             page.update()
+        def start_download(e):
+            update_dialog.open = False
+            page.update()
+            page.run_task(download_update)
         update_dialog = ft.AlertDialog(
             title=ft.Text("Доступно обновление"),
             content=ft.Text(f"Версия в базе: {db_ver}, у вас: {APP_VERSION}. Установить новую версию приложения?"),
-            actions=[ft.Button("Установить", url=UPDATE_URL, bgcolor=ft.Colors.BLUE_400, color="white"), ft.TextButton("Позже", on_click=later)],
+            actions=[ft.Button("Установить", on_click=start_download, bgcolor=ft.Colors.BLUE_400, color="white"), ft.TextButton("Позже", on_click=later)],
         )
         page.overlay.append(update_dialog)
         update_dialog.open = True
         page.update()
+
+    async def download_update():
+        dl_cancel = {"v": False}
+        dl_pb = ft.ProgressBar(width=240)
+        dl_pct = ft.Text("Подготовка…", size=13)
+        def _cancel_dl(e):
+            dl_cancel["v"] = True
+            dl_dialog.open = False
+            page.update()
+        dl_dialog = ft.AlertDialog(
+            title=ft.Text("Загрузка обновления"),
+            content=ft.Column([ft.Text("Скачивание новой версии…", size=14), dl_pb, dl_pct], tight=True),
+            actions=[ft.TextButton("Отмена", on_click=_cancel_dl)],
+        )
+        page.overlay.append(dl_dialog)
+        dl_dialog.open = True
+        page.update()
+        try:
+            resp = await asyncio.to_thread(requests.get, UPDATE_URL, stream=True, timeout=60)
+        except Exception:
+            resp = None
+        try:
+            if resp is not None and resp.status_code == 200:
+                try:
+                    _dl_dir = tempfile.gettempdir()
+                except Exception:
+                    _dl_dir = ""
+                if not _dl_dir or not os.path.isdir(_dl_dir):
+                    _dl_dir = os.getcwd()
+                _dl_path = os.path.join(_dl_dir, "aiva_update.apk")
+                total = int(resp.headers.get("content-length") or 0)
+                _it = resp.iter_content(262144)
+                written = 0
+                with open(_dl_path, "wb") as f:
+                    while not dl_cancel["v"]:
+                        chunk = await asyncio.to_thread(next, _it, None)
+                        if chunk is None:
+                            break
+                        f.write(chunk)
+                        written += len(chunk)
+                        if total:
+                            dl_pb.value = min(1.0, written / total)
+                        dl_pct.value = (f"{int(written * 100 / total)}%" if total else f"{written // 1024} КБ")
+                        page.update()
+                if dl_cancel["v"]:
+                    return
+                dl_dialog.open = False
+                page.update()
+
+                def _try_open():
+                    for _u in (_dl_path, "file://" + _dl_path):
+                        try:
+                            page.launch_url(_u)
+                            return True
+                        except Exception:
+                            pass
+                    return False
+                def _open_e(e):
+                    done_dlg.open = False
+                    page.update()
+                    if not _try_open():
+                        try: page.launch_url(UPDATE_URL)
+                        except Exception: pass
+                def _close_e(e):
+                    done_dlg.open = False
+                    page.update()
+                done_dlg = ft.AlertDialog(
+                    title=ft.Text("Обновление загружено"),
+                    content=ft.Text(f"Файл сохранён: {_dl_path}. Нажмите «Открыть APK», чтобы установить его."),
+                    actions=[ft.Button("Открыть APK", on_click=_open_e, bgcolor=ft.Colors.BLUE_400, color="white"), ft.TextButton("Закрыть", on_click=_close_e)],
+                )
+                page.overlay.append(done_dlg)
+                done_dlg.open = True
+                page.update()
+                _try_open()
+            else:
+                dl_dialog.open = False
+                page.snack_bar = ft.SnackBar(ft.Text("Не удалось скачать обновление. Проверьте интернет и попробуйте позже."))
+                page.snack_bar.open = True
+                page.update()
+        except Exception:
+            try:
+                dl_dialog.open = False
+                page.update()
+            except Exception:
+                pass
 
     async def check_update():
         nonlocal update_prompted
