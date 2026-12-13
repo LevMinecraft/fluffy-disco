@@ -14,12 +14,19 @@ concurrency:
   group: "pages"
   cancel-in-progress: true
 
+env:
+  FB_DB: "https://messenger-8b3b0-default-rtdb.europe-west1.firebasedatabase.app"
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+
+      - name: Enable maintenance mode
+        run: |
+          curl -sf -X PATCH "$FB_DB/settings.json" -H "Content-Type: application/json" -d '{"maintenance": 1}'
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -35,6 +42,11 @@ jobs:
         with:
           path: build/web
 
+      - name: Disable maintenance mode (если сборка упала)
+        if: failure()
+        run: |
+          curl -sf -X PATCH "$FB_DB/settings.json" -H "Content-Type: application/json" -d '{"maintenance": 0}'
+
   deploy:
     environment:
       name: github-pages
@@ -45,3 +57,9 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      # Выполняется и после успешного деплоя, и если деплой упал или джоб отменили
+      - name: Disable maintenance mode
+        if: always()
+        run: |
+          curl -sf -X PATCH "$FB_DB/settings.json" -H "Content-Type: application/json" -d '{"maintenance": 0}'
