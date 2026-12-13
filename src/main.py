@@ -116,7 +116,7 @@ def main(page: ft.Page):
             page.clean(); page.padding = 0
             
             sidebar = ft.Column(spacing=0)
-            sidebar_container = ft.Container(content=sidebar, width=0, bgcolor="#1C2541")
+            sidebar_container = ft.Container(content=sidebar, width=0, bgcolor="#1C2541" if page.theme_mode == ft.ThemeMode.DARK else "#F7F8FA")
             
             def toggle_sidebar(e):
                 sidebar_container.width = 260 if sidebar_container.width == 0 else 0
@@ -128,19 +128,25 @@ def main(page: ft.Page):
             new_message = ft.TextField(hint_text="Сообщение...", expand=True, border_radius=20)
             send_button = ft.IconButton(icon=ft.Icons.SEND, icon_color=ft.Colors.BLUE)
 
-            def create_bubble(data):
+            def create_bubble(data, users_map=None):
+                _u = (users_map or {}).get(data.get('uid'), {}) if data.get('uid') else {}
+                nick = (_u or {}).get('display_name') or data.get('user', 'Гость')
                 is_own = (data.get('email') == current_email)
                 try: time_str = datetime.datetime.fromisoformat(data.get('timestamp', '')).strftime("%H:%M")
                 except: time_str = ""
                 bg, txt_color, border = ("#FFA500", "black", None) if is_own else ("#1C2541", "white", ft.Border.all(1, "#FFA500")) if page.theme_mode == ft.ThemeMode.DARK else ("#5A67D8", "white", None) if is_own else ("white", "black", ft.Border.all(1, "#9F7AEA"))
-                return ft.Row([ft.Container(content=ft.Column([ft.Text(data.get('user', 'Гость'), size=12, color=txt_color), ft.Text(data.get('text', ''), size=16, color=txt_color), ft.Text(time_str, size=10, color=txt_color)], spacing=2), bgcolor=bg, border=border, border_radius=15, padding=10)], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
+                return ft.Row([ft.Container(content=ft.Column([ft.Text(nick, size=12, color=txt_color), ft.Text(data.get('text', ''), size=16, color=txt_color), ft.Text(time_str, size=10, color=txt_color)], spacing=2), bgcolor=bg, border=border, border_radius=15, padding=10)], alignment=ft.MainAxisAlignment.END if is_own else ft.MainAxisAlignment.START)
 
             async def load_chats_sidebar():
                 sidebar.controls.clear()
-                sidebar.controls.append(ft.Container(content=ft.Column([ft.Text(current_name, size=20, weight=ft.FontWeight.BOLD), ft.Row([ft.IconButton(icon=ft.Icons.SEARCH, on_click=open_search_dialog), ft.IconButton(icon=ft.Icons.LIGHT_MODE, on_click=lambda e: page.run_task(toggle_theme)), ft.IconButton(icon=ft.Icons.SETTINGS, on_click=open_settings), ft.IconButton(icon=ft.Icons.LOGOUT, on_click=logout)])]), padding=15))
+                sidebar.controls.append(ft.Container(content=ft.Column([ft.Text(current_name, size=20, weight=ft.FontWeight.BOLD, color="#FFFFFF" if page.theme_mode == ft.ThemeMode.DARK else "#2D3748"), ft.Row([ft.IconButton(icon=ft.Icons.SEARCH, on_click=open_search_dialog), ft.IconButton(icon=ft.Icons.LIGHT_MODE, on_click=lambda e: page.run_task(toggle_theme)), ft.IconButton(icon=ft.Icons.SETTINGS, on_click=open_settings), ft.IconButton(icon=ft.Icons.LOGOUT, on_click=logout)])]), padding=15))
                 
                 def go_global(e): sidebar_container.width = 0; page.update(); page.run_task(switch_chat, "global", "Общий чат")
-                sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.GROUPS), title=ft.Text("Общий чат"), on_click=go_global))
+                _fg = "#FFFFFF" if page.theme_mode == ft.ThemeMode.DARK else "#2D3748"
+                _is_g = (active_chat_id == "global")
+                _gbg = ft.Colors.BLUE_900 if (_is_g and page.theme_mode == ft.ThemeMode.DARK) else ("#5A67D8" if _is_g else None)
+                _gtc = "#FFFFFF" if _is_g else _fg
+                sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.GROUPS, color=_gtc), title=ft.Text("Общий чат", color=_gtc), bgcolor=_gbg, on_click=go_global))
                 sidebar.controls.append(ft.Divider(height=1))
 
                 try:
@@ -153,9 +159,10 @@ def main(page: ft.Page):
                                 if other_uid:
                                     other_name = all_users.get(other_uid, {}).get("display_name", "Неизвестный")
                                     def go_dm(e, u=other_uid, n=other_name): sidebar_container.width = 0; page.update(); page.run_task(switch_chat, u, n)
-                                    sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.PERSON), title=ft.Text(other_name), on_click=go_dm))
+                                    _dtc = "#FFFFFF" if active_chat_id == other_uid else ("#FFFFFF" if page.theme_mode == ft.ThemeMode.DARK else "#2D3748")
+                                    sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.PERSON, color=_dtc), title=ft.Text(other_name, color=_dtc), bgcolor=(ft.Colors.BLUE_900 if active_chat_id == other_uid and page.theme_mode == ft.ThemeMode.DARK else ("#5A67D8" if active_chat_id == other_uid else None)), on_click=go_dm))
                     if active_chat_id and active_chat_id != "global" and (not dms_data or not any(current_uid in k and active_chat_id in k for k in (dms_data or {}).keys())):
-                        sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.PERSON), title=ft.Text(active_chat_title.value or "Диалог")))
+                        sidebar.controls.append(ft.ListTile(leading=ft.Icon(ft.Icons.PERSON, color="#FFFFFF"), title=ft.Text(active_chat_title.value or "Диалог", color="#FFFFFF"), bgcolor=(ft.Colors.BLUE_900 if page.theme_mode == ft.ThemeMode.DARK else "#5A67D8")))
                 except: pass
                 sidebar.update()
 
@@ -174,11 +181,13 @@ def main(page: ft.Page):
                     try:
                         if not await check_session():
                             active_chat_id = None; show_login("Сессия устарела!"); return
+                        try: users_map = (await asyncio.to_thread(get_req, f"{DB_URL}/users.json")).json() or {}
+                        except Exception: users_map = {}
                         data = (await asyncio.to_thread(get_req, f"{db_path}.json")).json()
                         if data and isinstance(data, dict) and "text" not in data:
                             chat_list.controls.clear()
                             for msg in sorted(data.values(), key=lambda x: x.get('timestamp', '')):
-                                if isinstance(msg, dict) and "text" in msg: chat_list.controls.append(create_bubble(msg))
+                                if isinstance(msg, dict) and "text" in msg: chat_list.controls.append(create_bubble(msg, users_map))
                             if chat_list.page: chat_list.update()
                         else:
                             if chat_list.page and not chat_list.controls:
@@ -191,7 +200,7 @@ def main(page: ft.Page):
             async def do_send(e):
                 if not new_message.value.strip(): return
                 try:
-                    data = {"user": current_name, "email": current_email, "text": new_message.value.strip(), "timestamp": datetime.datetime.now().isoformat()}
+                    data = {"user": current_name, "uid": current_uid, "email": current_email, "text": new_message.value.strip(), "timestamp": datetime.datetime.now().isoformat()}
                     if active_chat_id == "global": await asyncio.to_thread(post_req, f"{DB_URL}/messages.json", data)
                     else: await asyncio.to_thread(post_req, f"{DB_URL}/dms/{'_'.join(sorted([current_uid, active_chat_id]))}/messages.json", data)
                     new_message.value = ""; page.update()
@@ -202,6 +211,8 @@ def main(page: ft.Page):
 
             async def toggle_theme():
                 page.theme_mode = ft.ThemeMode.LIGHT if page.theme_mode == ft.ThemeMode.DARK else ft.ThemeMode.DARK
+                try: sidebar_container.bgcolor = "#1C2541" if page.theme_mode == ft.ThemeMode.DARK else "#F7F8FA"
+                except Exception: pass
                 page.update(); await load_chats_sidebar(); page.run_task(switch_chat, active_chat_id, active_chat_title.value)
 
             def logout(e):
