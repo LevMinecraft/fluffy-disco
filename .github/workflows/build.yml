@@ -95,6 +95,21 @@ jobs:
           print('build_number =', n)
           PYEOF
 
+      - name: Sync app version
+        run: |
+          python3 - <<'PYEOF'
+          import re
+          pp = open('pyproject.toml', encoding='utf-8').read()
+          m = re.search(r'^version\s*=\s*"([^"]+)"', pp, re.M)
+          ver = m.group(1) if m else '1.0.0'
+          p = 'src/main.py'
+          s = open(p, encoding='utf-8').read()
+          if re.search(r'^APP_VERSION\s*=', s, re.M):
+              s = re.sub(r'^APP_VERSION\s*=.*$', 'APP_VERSION = "' + ver + '"', s, flags=re.M)
+              open(p, 'w', encoding='utf-8').write(s)
+          print('APP_VERSION =', ver)
+          PYEOF
+
       - name: Build APK
         run: |
           for i in 1 2 3; do
