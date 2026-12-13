@@ -11,6 +11,8 @@ import json
 API_KEY = "AIzaSyB4Ari33PZQhU0DUFU_yiqzFc5VwGnmbTI"
 DB_URL = "https://messenger-8b3b0-default-rtdb.europe-west1.firebasedatabase.app"
 CURRENT_VERSION = 1
+APP_VERSION = "1.0.0"
+UPDATE_URL = "https://github.com/LevMinecraft/fluffy-disco/releases/latest/download/messenger.apk"
 
 def main(page: ft.Page):
     page.title = "Aiva"
@@ -60,6 +62,42 @@ def main(page: ft.Page):
             show_maintenance()
             return True
         return False
+
+    def version_tuple(v):
+        try:
+            return tuple(int(x) for x in str(v).strip().split("."))
+        except Exception:
+            return (0,)
+
+    update_prompted = False
+
+    def show_update_dialog(db_ver):
+        def later(e):
+            update_dialog.open = False
+            page.update()
+        update_dialog = ft.AlertDialog(
+            title=ft.Text("Доступно обновление"),
+            content=ft.Text(f"Версия в базе: {db_ver}, у вас: {APP_VERSION}. Установить новую версию приложения?"),
+            actions=[ft.Button("Установить", url=UPDATE_URL, bgcolor=ft.Colors.BLUE_400, color="white"), ft.TextButton("Позже", on_click=later)],
+        )
+        page.overlay.append(update_dialog)
+        update_dialog.open = True
+        page.update()
+
+    async def check_update():
+        nonlocal update_prompted
+        try:
+            db_ver = (await asyncio.to_thread(get_req, f"{DB_URL}/settings/version.json")).json()
+        except Exception:
+            return
+        if not db_ver or update_prompted:
+            return
+        try:
+            if version_tuple(db_ver) > version_tuple(APP_VERSION):
+                update_prompted = True
+                show_update_dialog(str(db_ver))
+        except Exception:
+            pass
 
     def show_login(error_msg=None):
         nonlocal is_maintenance
@@ -154,7 +192,7 @@ def main(page: ft.Page):
             page.clean(); page.padding = 0
             
             sidebar = ft.Column(spacing=0)
-            sidebar_container = ft.Container(content=sidebar, width=0, bgcolor="#1C2541" if page.theme_mode == ft.ThemeMode.DARK else "#F7F8FA")
+            sidebar_container = ft.Container(content=sidebar, width=0, bgcolor="#1C2541" if page.theme_mode == ft.ThemeMode.DARK else "#F7F8FA", clip_behavior=ft.ClipBehavior.HARD_EDGE)
             
             def toggle_sidebar(e):
                 sidebar_container.width = 260 if sidebar_container.width == 0 else 0
@@ -217,9 +255,12 @@ def main(page: ft.Page):
 
             async def poll_messages(chat_id, db_path):
                 nonlocal active_chat_id
+                polls_count = 0
                 while active_chat_id == chat_id and not is_maintenance:
                     try:
                         if await maintenance_kick(): return
+                        polls_count += 1
+                        if polls_count % 15 == 0: await check_update()
                         if not await check_session():
                             active_chat_id = None; clear_session(); show_login("Сессия устарела!"); return
                         try: users_map = (await asyncio.to_thread(get_req, f"{DB_URL}/users.json")).json() or {}
@@ -357,6 +398,7 @@ def main(page: ft.Page):
             page.add(ft.Row([sidebar_container, chat_area], expand=True))
             page.update()
             page.run_task(switch_chat, "global", "Общий чат")
+            page.run_task(check_update)
         except Exception as ex:
             print(f"CRITICAL ERROR in build_main_layout: {ex}")
 
