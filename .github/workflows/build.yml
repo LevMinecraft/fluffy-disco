@@ -27,6 +27,37 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      # Keystore кэшируется между сборками: одна и та же подпись позволяет
+      # Android обновлять приложение поверх без удаления данных (сессии)
+      - name: Cache keystore
+        uses: actions/cache@v4
+        with:
+          path: release.jks
+          key: aiva-keystore-v1
+
+      # Приоритет: секрет KEYSTORE_BASE64 -> keystore из кэша -> новая генерация (кэшируется)
+      - name: Decode Keystore
+        run: |
+          B64="${{ secrets.KEYSTORE_BASE64 }}"
+          OK=0
+          if [ -n "$B64" ]; then
+            if echo "$B64" | base64 -d > /tmp/secret.jks 2>/dev/null && [ -s /tmp/secret.jks ]; then
+              cp /tmp/secret.jks release.jks
+              OK=1
+              echo "Используется keystore из секрета KEYSTORE_BASE64"
+            fi
+          fi
+          if [ "$OK" != "1" ]; then
+            if [ -s release.jks ]; then
+              echo "Используется keystore из кэша"
+            else
+              keytool -genkeypair -v -keystore release.jks -alias aiva -keyalg RSA -keysize 2048 -validity 10000 \
+                -storepass "aiva2026key" -keypass "aiva2026key" \
+                -dname "CN=Aiva, OU=Aiva, O=Aiva, L=Chelyabinsk, ST=Chelyabinsk, C=RU"
+              echo "Keystore сгенерирован и закэширован"
+            fi
+          fi
+
       - name: Cache Gradle
         uses: actions/cache@v4
         with:
@@ -47,17 +78,31 @@ jobs:
           python -m pip install --upgrade pip
           pip install flet[all] pyrebase4 cryptography pycryptodome
 
-      - name: Decode Keystore
-        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.jks
+      # versionCode (build_number) растёт с каждым запуском — Android всегда
+      # ставит обновление поверх, не требуя удалить приложение и данные
+      - name: Bump build number
+        run: |
+          python3 - <<'PYEOF'
+          import os, re
+          p = 'pyproject.toml'
+          s = open(p, encoding='utf-8').read()
+          n = os.environ['GITHUB_RUN_NUMBER']
+          if re.search(r'^\s*build_number\s*=', s, re.M):
+              s = re.sub(r'^\s*build_number\s*=.*$', 'build_number = ' + n, s, flags=re.M)
+          else:
+              s = s.replace('[tool.flet]', '[tool.flet]\nbuild_number = ' + n, 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          print('build_number =', n)
+          PYEOF
 
       - name: Build APK
         run: |
           for i in 1 2 3; do
             flet build apk --yes --arch arm64-v8a \
               --android-signing-key-store ${{ github.workspace }}/release.jks \
-              --android-signing-key-store-password "${{ secrets.KEYSTORE_PASSWORD }}" \
-              --android-signing-key-alias "${{ secrets.KEY_ALIAS }}" \
-              --android-signing-key-password "${{ secrets.KEY_PASSWORD }}" && break
+              --android-signing-key-store-password "${{ secrets.KEYSTORE_PASSWORD || 'aiva2026key' }}" \
+              --android-signing-key-alias "${{ secrets.KEY_ALIAS || 'aiva' }}" \
+              --android-signing-key-password "${{ secrets.KEY_PASSWORD || 'aiva2026key' }}" && break
             echo "Attempt $i failed - waiting 60 seconds before retry"
             sleep 60
             if [ "$i" = "3" ]; then exit 1; fi

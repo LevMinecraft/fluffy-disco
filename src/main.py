@@ -184,7 +184,6 @@ def main(page: ft.Page):
             return False
         if flag in [1, "1"]:
             is_maintenance = True; active_chat_id = None
-            await clear_session()
             show_maintenance()
             return True
         return False
@@ -499,7 +498,7 @@ def main(page: ft.Page):
                         polls_count += 1
                         if polls_count % 15 == 0: await check_update(); await load_verified()
                         if not await check_session():
-                            active_chat_id = None; await clear_session(); show_login("Сессия устарела!"); return
+                            active_chat_id = None; show_login("Сессия устарела! Войдите заново — при следующем запуске попробуем восстановить её."); return
                         try: users_map = (await asyncio.to_thread(get_req, f"{DB_URL}/users.json")).json() or {}
                         except Exception: users_map = {}
                         data = (await asyncio.to_thread(get_req, f"{db_path}.json")).json()
@@ -702,7 +701,6 @@ def main(page: ft.Page):
                     build_main_layout(); return
             except Exception:
                 show_login(); return
-            await clear_session()
         show_login()
 
     page.run_task(init_app)
