@@ -658,3 +658,20 @@ Push → GitHub Actions пересоберёт APK (build.yml: bump build_number
 3) version → beta-0.0.c (pyproject.toml + APP_VERSION в main.py).
 
 Напоминание пользователю: в БД settings/version поставить "beta-0.0.c" — тогда у тех, у кого установлен beta-0.0.b, выскочит уведомление об обновлении.
+
+---
+
+### 👤 Пользователь — 2026-12-15 00:29:30
+
+сообщения не отображаются
+
+---
+
+### 🤖 Ассистент — 2026-12-15 00:29:30
+
+Причина: в прошлом фиксе заменил ft.Row на ft.Wrap, но ft.Wrap в Flet 1.0 не существует → create_bubble падал с AttributeError → chat_list.controls оставался пустым → сообщения не отображались (poll_messages ловил except: pass).
+
+Фикс: ft.Wrap(nick_controls, spacing=3, run_spacing=0) → ft.Row(nick_controls, spacing=3, tight=True).
+tight=True = mainAxisSize.min → Row сжимается по контенту, не растягивает Column, bubble сжимается, alignment=END/START работает. Bubbles: свои справа, чужие слева.
+
+Версия beta-0.0.c → beta-0.0.d.
