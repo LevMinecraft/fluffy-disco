@@ -640,3 +640,21 @@ CHAT_LOG.md — 31861 байт
 Push → GitHub Actions пересоберёт APK (build.yml: bump build_number, sync APP_VERSION, релиз) и веб (deploy-web.yml → Pages).
 
 Замечание: comparison (beta-0.0.b → (0,0)) < (1.0.6 → (1,0,6)), поэтому если в settings/version стоит 1.0.6 — предложение обновиться появится. Если хочешь чтобы beta считалась новее — поменяем семантику version_tuple.
+
+---
+
+### 👤 Пользователь — 2026-12-15 00:16:57
+
+исправь отображение сообщений в приложении (сообщения собеседника слева, мои справа) , и мне не выскочило уведомления об обновлении, эту сборку числи как beta-0.0.c
+
+---
+
+### 🤖 Ассистент — 2026-12-15 00:16:58
+
+1) create_bubble в main.py и main_web.py: внутренний Row(nick_row) → Wrap(nick_controls); Column теперь tight=True + horizontal_alignment=START; bubble Container оборачивает Column и возвращается через ft.Row([bubble], alignment=END/START). Причина бага: Row(nick_row) внутри Column растягивал Column, а значит и bubble на всю ширину; из-за этого alignment=END не работал (все выглядели «слева»).
+
+2) version_tuple переписан: (числа, коды букв). beta-0.0.b → ((0,0),(98,101,116,97,98)), beta-0.0.c → ((0,0),(98,101,116,97,99)), 1.0.6 → ((1,0,6),()) → beta-0.0.c > beta-0.0.b, при этом 1.0.6 > beta-0.0.b (числовые версии «новее» бета-версий).
+
+3) version → beta-0.0.c (pyproject.toml + APP_VERSION в main.py).
+
+Напоминание пользователю: в БД settings/version поставить "beta-0.0.c" — тогда у тех, у кого установлен beta-0.0.b, выскочит уведомление об обновлении.
