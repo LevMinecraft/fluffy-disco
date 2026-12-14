@@ -622,3 +622,21 @@ CHAT_LOG.md — 31861 байт
 - W8: кнопка «Заявки на проверку» в sidebar (только если admin_uid == current_uid)
 - W9: функция open_requests (async, pyfetch) — список pending из verify_requests, кнопки Подтвердить (добавляет uid в settings/verified) / Отклонить (status=rejected)
 Мобильная версия уже имела этот функционал. Теперь паритет.
+
+---
+
+### 👤 Пользователь — 2026-12-15 00:00:06
+
+пересобери мне мессенджер с версией beta-0.0.b
+
+---
+
+### 🤖 Ассистент — 2026-12-15 00:00:06
+
+Обновил версию:
+- pyproject.toml: version = "beta-0.0.b"
+- src/main.py: APP_VERSION = "beta-0.0.b"
+- version_tuple переписан на regex-парсинг чисел (beta-0.0.b → (0,0), 1.0.6 → (1,0,6)), иначе int("beta-0") падал бы → (0,) → обновления не работали бы.
+Push → GitHub Actions пересоберёт APK (build.yml: bump build_number, sync APP_VERSION, релиз) и веб (deploy-web.yml → Pages).
+
+Замечание: comparison (beta-0.0.b → (0,0)) < (1.0.6 → (1,0,6)), поэтому если в settings/version стоит 1.0.6 — предложение обновиться появится. Если хочешь чтобы beta считалась новее — поменяем семантику version_tuple.
