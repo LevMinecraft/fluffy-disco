@@ -511,3 +511,4 @@ git push
 - Web: фикс Invalid workflow file в deploy-web.yml — спиннер перенесён в отдельный скрипт add_spinner.py.
 - Web: патч fix_sidebar.py — сайдбар на телефоне закрыт по умолчанию и сворачивается при повороте экрана.
 - Web: фикс запоминания входа — сессия теперь сохраняется в localStorage (SharedPreferences + client_storage fallback).
+- Web: фикс toggle_sidebar — при нажатии гамбургера вызывается page.update, меню закрывается.
