@@ -506,3 +506,4 @@ git push
 - Версия beta-0.1.6: APK скачивается в папку «Загрузки», установка через системный установщик (расширение flet-apk-installer); в pyproject.toml добавлены зависимость flet-apk-installer и разрешения WRITE_EXTERNAL_STORAGE и REQUEST_INSTALL_PACKAGES; кнопка «Открыть» больше не открывает браузерную ссылку.
 - CI: в build.yml добавлены Telegram-посты через curl к Bot API — о начале/окончании техработ и о выходе релиза APK (версия берётся из pyproject.toml); токен и id чата хранятся в GitHub Secrets.
 - CI: исправлена ошибка YAML в build.yml (обрыв строки внутри блока run).
+- CI: посты должны идти в Telegram-канал; бот добавлен админом канала, chat_id в секрете перезаписан на формат -100<id>.
