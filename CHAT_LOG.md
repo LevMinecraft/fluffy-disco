@@ -501,3 +501,4 @@ git push
 - Работа перенесена с сервера (Termux) на Windows-машину: установлен GitHub CLI (`winget install --id GitHub.cli`), репозиторий `LevMinecraft/fluffy-disco` склонирован в `C:\Users\yoisss\fluffy-disco`, настроена авторизация через `gh auth login` и `gh auth setup-git`.
 - Напоминания: Firebase `settings/version` = `beta-0.1.3`; строка истории «beta-0.0.c → beta-0.0.d» в старом логе была испорчена sed-заменой (стала «beta-0.0.c → beta-0.1.1»).
 - Версия beta-0.1.4: исправлено открытие ссылки обновления (UrlLauncher вместо launch_url).
+- Версия beta-0.1.5: обновление качается внутри приложения, кодировка main.py восстановлена.
