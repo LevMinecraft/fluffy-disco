@@ -510,3 +510,4 @@ git push
 - Web: на сайт добавлен спиннер загрузки вместо чёрного экрана (шаг после flet build web вставлен скриптом).
 - Web: фикс Invalid workflow file в deploy-web.yml — спиннер перенесён в отдельный скрипт add_spinner.py.
 - Web: патч fix_sidebar.py — сайдбар на телефоне закрыт по умолчанию и сворачивается при повороте экрана.
+- Web: фикс запоминания входа — сессия теперь сохраняется в localStorage (SharedPreferences + client_storage fallback).
