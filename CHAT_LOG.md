@@ -675,3 +675,4 @@ Push → GitHub Actions пересоберёт APK (build.yml: bump build_number
 tight=True = mainAxisSize.min → Row сжимается по контенту, не растягивает Column, bubble сжимается, alignment=END/START работает. Bubbles: свои справа, чужие слева.
 
 Версия beta-0.0.c → beta-0.1.2.
+- Версия beta-0.1.3: обновление скачивается через браузер в Загрузки.
