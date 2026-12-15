@@ -674,4 +674,4 @@ Push → GitHub Actions пересоберёт APK (build.yml: bump build_number
 Фикс: ft.Wrap(nick_controls, spacing=3, run_spacing=0) → ft.Row(nick_controls, spacing=3, tight=True).
 tight=True = mainAxisSize.min → Row сжимается по контенту, не растягивает Column, bubble сжимается, alignment=END/START работает. Bubbles: свои справа, чужие слева.
 
-Версия beta-0.0.c → beta-0.1.1.
+Версия beta-0.0.c → beta-0.1.2.
