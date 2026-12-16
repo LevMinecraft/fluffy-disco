@@ -782,3 +782,15 @@ altstore сертификат хз какой, и да публикацию ipa 
 - в `.github/workflows/build-ios.yml` добавлено право `contents: write`, выход `raw_version` и шаг **Publish IPA to GitHub Release**: после сборки и загрузки артефакта IPA копируется в `aiva-ios.ipa` и загружается (`gh release upload --clobber`) в плавающий релиз с тегом `ios-latest`; релиз помечен `prerelease` и `--latest=false`, чтобы не перехватывать `/releases/latest` у Android APK; ссылка для скачивания: `https://github.com/LevMinecraft/fluffy-disco/releases/download/ios-latest/aiva-ios.ipa`;
 - в `IOS_SETUP.md` добавлены постоянная ссылка, описание релиза `ios-latest` и пошаговая установка через AltStore;
 - версия приложения не менялась (`beta-0.2.5`).
+
+### Пользователь
+добавь уведомления о входящих сообщениях на сайт, в Android-приложение и iOS-приложение, и подними версию билда до beta-0.2.6
+
+### opencode (deepseek)
+Добавил локальные уведомления о новых входящих сообщениях в Web (`src/main_web.py`) и Android/iOS (`src/main.py`) через официальный пакет `flet-notifications` 1.1.4:
+- в клиентах запущен фоновый наблюдатель: он опрашивает общий чат и личные диалоги пользователя (последние 30 сообщений через `orderBy="$key"&limitToLast=30`), первая выборка для каждого чата становится базовой линией и не вызывает уведомлений о старой истории; свои сообщения и сообщения активного открытого чата не уведомляются;
+- при нажатии на уведомление открывается соответствующий чат (общий или личный) через payload;
+- в сайдбаре добавлена кнопка-колокольчик: запрашивает разрешение на уведомления и показывает статус (активна/выключена); на Android/iOS разрешение также запрашивается автоматически при входе, на Android добавлено разрешение `POST_NOTIFICATIONS`, настроен канал `aiva_messages` с высоким приоритетом, на iOS — alert/sound/badge;
+- общие хелперы `notification_text` и `new_incoming_messages` вынесены в `src/aiva_core.py` и покрыты тестами (47 passed);
+- `flet-notifications` добавлен в зависимости `pyproject.toml` и во все три workflow (Android APK, iOS IPA, Web); версия мобильного приложения поднята до `beta-0.2.6` (`pyproject.toml`, `src/main.py`), значение `/settings/version` в Firebase не менялось.
+Ограничение: без собственного сервера/FCM уведомления работают, пока приложение или вкладка запущены (iOS приостанавливает Python-опрос в фоне, на сайте вкладка должна быть открыта); для push при закрытом приложении потребуется Firebase Cloud Messaging/Cloud Functions.
