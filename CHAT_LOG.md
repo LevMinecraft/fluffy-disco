@@ -753,3 +753,32 @@ git push
 - Исправлены реакции в Android: устранена постоянная перерисовка списка каждые 0.75 с, из-за которой закрывалось меню реакций; добавлено локальное обновление снимка реакции.
 - Добавлена автоматическая iOS-сборка `.ipa` на `macos-latest` (`.github/workflows/build-ios.yml`), настройки `[tool.flet.ios]`, отключение APK-обновлений на iOS и инструкция `IOS_SETUP.md`; Android APK-сборка не изменена.
 - Версия мобильного приложения поднята до `beta-0.2.5`.
+- В `.github/workflows/build-ios.yml` добавлена публикация собранного IPA в GitHub Release с тегом `ios-latest` (prerelease) и постоянной ссылкой `releases/download/ios-latest/aiva-ios.ipa`; обновлены `IOS_SETUP.md` (установка через AltStore) и этот лог.
+
+### Пользователь
+а есть варианты как еще получить подпись? бесплатно
+
+### opencode (deepseek)
+Объяснил бесплатные варианты подписи iOS:
+- бесплатный Apple ID (Personal Team): подпись живёт 7 дней, до 3 приложений одновременно, требует ПК/кабель или Mac; подписывать через Sideloadly/AltStore, обновлять через AltStore/SideStore;
+- TrollStore — постоянная установка без сертификата, но только на отдельных версиях iOS (14.0–16.6.1, 16.7 RC, 17.0);
+- PWA: веб-версию можно добавить на экран «Домой» в Safari — бесплатно, без подписи и обновлений;
+- освобождение от платы Apple Developer для некоммерческих организаций/учебных заведений/госструктур (по заявке).
+Отметил, что TestFlight, App Store и Ad Hoc требуют платного Apple Developer Program (99 $/год), а чужие/слитые корпоративные сертификаты (ESign, Feather и т.п.) нестабильны и нарушают правила Apple.
+
+### Пользователь
+а вот если он купил сертификат для айфона, и скачивает через какое-то приложение я могу ему просто .ipa файл дать?
+
+### opencode (deepseek)
+Ответил: да, если приложение-подписчик поддерживает импорт IPA (ESign/Feather/AltStore/SideStore и т.п.) и сертификат/профиль подходит под Bundle ID `com.yoisss.messenger` (или wildcard, либо приложение умеет менять Bundle ID). Уточнил, что подписанный enterprise/ad hoc ставится напрямую, development — только с UDID устройства в профиле, а App Store-сертификат годится только для TestFlight/App Store. Ссылка на артефакт GitHub Actions требует входа и живёт 30 дней, поэтому предложил публиковать IPA в Release.
+
+### Пользователь
+altstore сертификат хз какой, и да публикацию ipa в release надо, делай
+
+### opencode (deepseek)
+Учёл, что друг пользуется AltStore: AltStore сам подписывает IPA через Apple ID пользователя, поэтому тип сертификата не важен — достаточно дать ему неподписанный IPA по постоянной ссылке.
+
+Реализовано:
+- в `.github/workflows/build-ios.yml` добавлено право `contents: write`, выход `raw_version` и шаг **Publish IPA to GitHub Release**: после сборки и загрузки артефакта IPA копируется в `aiva-ios.ipa` и загружается (`gh release upload --clobber`) в плавающий релиз с тегом `ios-latest`; релиз помечен `prerelease` и `--latest=false`, чтобы не перехватывать `/releases/latest` у Android APK; ссылка для скачивания: `https://github.com/LevMinecraft/fluffy-disco/releases/download/ios-latest/aiva-ios.ipa`;
+- в `IOS_SETUP.md` добавлены постоянная ссылка, описание релиза `ios-latest` и пошаговая установка через AltStore;
+- версия приложения не менялась (`beta-0.2.5`).
