@@ -871,3 +871,18 @@ altstore сертификат хз какой, и да публикацию ipa 
 - пароль от `.p12` не коммитился и не записывался в лог;
 - `compileall`, `ruff`, `pytest` прошли (74 passed); версия `beta-0.2.7`; `/settings/version` в Firebase не менялся; правила RTDB не применялись.
 - изменения закоммичены локально (`1209d66`, `afeda1c`), далее — push в `main` для запуска сборок и проверка подписанного IPA.
+
+### Пользователь
+и можно как-то проверять что сертификат для ipa рабочий?
+
+### opencode (deepseek)
+Пояснил, что подпись можно проверять до сборки (срок/Team ID/App ID профиля, наличие ключа и сертификата в keychain, валидная signing identity) и после сборки (`codesign --verify`, `codesign -dv`, встроенный профиль, `Info.plist`, `_CodeSignature/CodeResources`, entitlements), а окончательно — установкой и запуском на iPhone.
+
+### Пользователь
+давай тогда и первое и вторую проверку
+
+### opencode (deepseek)
+Добавил в `.github/workflows/build-ios.yml` обе автоматические проверки:
+- `Preflight check iOS signing certificate and profile` — проверяет `.p12` по паролю через `cryptography` (приватный ключ, срок действия, OU=Team ID, CN), извлекает и проверяет профиль (срок действия, Team ID, App ID покрывает `com.nonghyup.nheconomy.mdm`, UUID), затем `Install iOS signing certificate and profile` проверяет наличие валидной signing identity в keychain; пароль не печатается;
+- `Verify IPA` — распаковывает IPA, проверяет структуру, `Info.plist` (`CFBundleIdentifier`, версия), `_CodeSignature/CodeResources`, встроенный профиль (UUID, срок, Team ID, App ID), `codesign --verify --deep --strict`, `Identifier`/`TeamIdentifier`/`Authority` и entitlements (`application-identifier`);
+- обновил `IOS_SETUP.md`; локально проверил YAML, `bash -n`, Python-синтаксис/логику preflight на приложенных `.p12` и `.mobileprovision`, а также `compileall`, `ruff`, `pytest` (74 passed).
