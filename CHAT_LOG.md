@@ -832,3 +832,30 @@ altstore сертификат хз какой, и да публикацию ipa 
 - в админ-панель добавлена подсказка, что одобрение открывает вход без галочки, а галочка выдаётся вручную через `settings/verified`; обновлён текст после отправки заявки;
 - в `src/aiva_core.py` добавлен хелпер `is_verify_request_approved()` и тесты в `tests/test_core.py`; `compileall`, `ruff` и `pytest` прошли (55 passed);
 - версия осталась `beta-0.2.6`, `/settings/version` в Firebase не менялся, push и сборки не запускались до подтверждения.
+
+### Пользователь
+а есть варианты как еще получить подпись? бесплатно
+
+### opencode (deepseek)
+Пояснил бесплатные варианты подписи iOS: Apple ID (Personal Team) через AltStore/SideStore/Sideloadly (срок 7 дней, переподпись), TrollStore для совместимых версий iOS, PWA-режим сайта; полноценные TestFlight/App Store/Ad Hoc требуют Apple Developer Program. Для подписи приложенным корпоративным сертификатом нужен подходящий provisioning profile.
+
+### Пользователь
+Добавь отправку изображений в мессенджер на Web, Android и iOS, подпиши iOS IPA приложенными `.p12` и `.mobileprovision` и подними версию до `beta-0.2.7`; пароль и ключи не логировать и не коммитить.
+
+### Пользователь
+нет нет я запутался с картинками билд beta-0.2.7, и с подписью ipa тоже билд beta-0.2.7
+
+### opencode (deepseek)
+Реализовал отправку изображений без собственного бэкенда (inline base64 JPEG в сообщении RTDB) в Android/iOS (`src/main.py`) и Web (`src/main_web.py`), поднял версию до `beta-0.2.7` (`pyproject.toml`, `src/main.py`):
+- в `src/aiva_core.py` добавлены проверка/нормализация data URL, сжатие и ресайз через Pillow (EXIF-поворот, белый фон для прозрачности, JPEG, подбор качества/размера под лимит), fallback без Pillow, текст сообщения с подписью или `Фото`;
+- в клиентах добавлены кнопка выбора изображения (`ft.FilePicker` + `ft.PickFiles`, `with_data=True`, `compression_quality=80`), превью с удалением, отправка картинки с подписью/без неё, отрисовка изображения в пузыре, учёт `image` в подписи polling, цитаты и уведомления;
+- добавлены зависимость `pillow` в `pyproject.toml`, `requirements-dev.txt` и workflow Android/iOS/Web, `NSPhotoLibraryUsageDescription` в `pyproject.toml`;
+- в `firebase/database.rules.json` добавлена валидация поля `image` для `messages` и `dms` (в файле; на реальную БД правила не применялись);
+- в `tests/test_core.py` добавлены тесты сжатия/валидации/подписи/уведомлений; `compileall`, `ruff` и `pytest` прошли (74 passed);
+- версия `beta-0.2.7` закоммичена локально; `/settings/version` в Firebase не менялся, push в `main` и сборки не выполнялись.
+
+Подпись IPA остаётся заблокированной:
+- приложенный `.mobileprovision` (`NongHyup Agribusiness Group Inc InHouse MDM`, team `WJ34MKGGVD`, UUID `3c921232-9b0d-4c30-b129-4dbfd2da08b4`) выдан для App ID `WJ34MKGGVD.com.nonghyup.nheconomy.mdm`, а приложение собрано с bundle ID `com.yoisss.messenger`; профиль не покрывает bundle ID, поэтому подписать текущую сборку им нельзя;
+- неизвестен пароль от `.p12`; сертификат и пароль не коммитились и не логировались;
+- для In-House профиля также нужен метод экспорта `enterprise` и фактическое имя сертификата (CN `iPhone Distribution: NongHyup Agribusiness Group Inc.`), а не дефолтный `Apple Distribution`.
+Нужен профиль для `com.yoisss.messenger` (или явное решение менять iOS bundle ID) и пароль от `.p12` без отправки его в чат/лог.
