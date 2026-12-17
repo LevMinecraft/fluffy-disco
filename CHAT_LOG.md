@@ -859,3 +859,15 @@ altstore сертификат хз какой, и да публикацию ipa 
 - неизвестен пароль от `.p12`; сертификат и пароль не коммитились и не логировались;
 - для In-House профиля также нужен метод экспорта `enterprise` и фактическое имя сертификата (CN `iPhone Distribution: NongHyup Agribusiness Group Inc.`), а не дефолтный `Apple Distribution`.
 Нужен профиль для `com.yoisss.messenger` (или явное решение менять iOS bundle ID) и пароль от `.p12` без отправки его в чат/лог.
+
+### Пользователь
+Разрешил изменить iOS bundle ID на `com.nonghyup.nheconomy.mdm` и передал пароль от `.p12` для настройки GitHub Secrets (пароль в чат/лог/репозиторий не записывать).
+
+### opencode (deepseek)
+Настроил подпись iOS под приложенный In-House профиль:
+- по явному согласию пользователя iOS bundle ID изменён на `com.nonghyup.nheconomy.mdm` в `pyproject.toml` (`[tool.flet.ios]`) и `.github/workflows/build-ios.yml` (обе команды `flet build ipa`); Android bundle ID остался `com.yoisss.messenger`; `IOS_SETUP.md` обновлён;
+- сертификат `.p12` проверен по паролю (сертификат и приватный ключ загружаются успешно), имя сертификата соответствует настроенному `IOS_SIGNING_CERTIFICATE`;
+- в GitHub Secrets добавлены `IOS_SIGNING_CERTIFICATE_B64`, `IOS_SIGNING_CERTIFICATE_PASSWORD`, `IOS_PROVISIONING_PROFILE_B64` (без вывода значений), `IOS_TEAM_ID=WJ34MKGGVD`, `IOS_EXPORT_METHOD=enterprise`, `IOS_SIGNING_CERTIFICATE`;
+- пароль от `.p12` не коммитился и не записывался в лог;
+- `compileall`, `ruff`, `pytest` прошли (74 passed); версия `beta-0.2.7`; `/settings/version` в Firebase не менялся; правила RTDB не применялись.
+- изменения закоммичены локально (`1209d66`, `afeda1c`), далее — push в `main` для запуска сборок и проверка подписанного IPA.
