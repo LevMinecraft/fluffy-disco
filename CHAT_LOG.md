@@ -945,3 +945,15 @@ altstore сертификат хз какой, и да публикацию ipa 
 - IPA неподписанный: `Payload/messenger.app`, `CFBundleIdentifier = com.nonghyup.nheconomy.mdm`, `CFBundleShortVersionString = 0.2.7`, `CFBundleVersion = 9`, `CFBundleDisplayName = Aiva`, `_CodeSignature` и `embedded.mobileprovision` отсутствуют;
 - Web/PWA на `https://levminecraft.github.io/fluffy-disco/` отвечает 200: `manifest.json` (`Aiva`, `standalone`, `id`/`start_url`/`scope` = `.`), `sw.js`, `icons/apple-touch-icon-180.png`, в `index.html` есть manifest, apple-touch-icon, iOS-метатеги, theme-color и регистрация service worker;
 - версия проекта осталась `beta-0.2.7`; `settings/version` в Firebase нами не изменялся (при проверке содержит `beta-0.2.7`), правила RTDB не применялись; `compileall`, `ruff`, `pytest` — 88 passed.
+
+### Пользователь
+сделай стикеры тогда, и это будет билд beta-0.2.8
+
+### opencode (deepseek)
+Реализовал встроенные стикеры в сборке `beta-0.2.8`:
+- в `src/aiva_core.py` добавлены каталог `STICKERS` из 12 стикеров (id + подпись + путь к PNG в assets), `STICKER_TEXT_FALLBACK = "Стикер"`, `normalize_sticker_id()` и поддержка стикера в `message_text_for_send()` (подпись пользователя, иначе `Стикер`, иначе `Фото` для картинки);
+- в `src/assets/stickers/` сгенерированы 12 PNG-стикеров 256×256 (кот с разными эмоциями), скрипт генерации — `tools/generate_stickers.py`;
+- в `src/main.py` и `src/main_web.py` добавлены кнопка стикеров, диалог выбора с сеткой, превью выбранного стикера, отправка поля `sticker` в RTDB, отображение стикера в `create_bubble()`, скрытие служебного текста `Стикер`, взаимное исключение с фото, обновление подписи polling и очистка при смене чата/отправке; ответы, реакции, уведомления и старые клиенты продолжают работать через непустой `text`;
+- в `firebase/database.rules.json` добавлена валидация поля `sticker` для `messages` и `dms` (правила в Firebase не применялись);
+- версия поднята до `beta-0.2.8` в `pyproject.toml` и `APP_VERSION` в `src/main.py`, обновлены примеры версии в `IOS_SETUP.md`; `/settings/version` в Firebase не менялся;
+- добавлены тесты на каталог стикеров, наличие PNG, `normalize_sticker_id`, текст сообщения и правила; `compileall`, `ruff`, `pytest` — 92 passed.
