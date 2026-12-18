@@ -937,3 +937,11 @@ altstore сертификат хз какой, и да публикацию ipa 
 - `src/main.py` и `src/main_web.py` используют `format_message_time(data.get('timestamp'))` в `create_bubble()` вместо прямого `strftime` по UTC-строке, поэтому у каждого пользователя время показывается в его часовом поясе (включая Web/PWA и iOS/Android);
 - в `tests/test_core.py` добавлены тесты на разные пояса, `Z`, наивные метки, смещения и некорректные значения; `compileall`, `ruff` и `pytest` проходят (88 passed);
 - версия в `pyproject.toml` и `APP_VERSION` оставлена `beta-0.2.7`; `/settings/version` в Firebase не менялся, правила RTDB не применялись.
+
+### opencode (deepseek)
+Запушил исправление времени сообщений в `main` (`a38e6f0`) и проверил сборки:
+- `Deploy Web to GitHub Pages` (`50253055975`), `Build iOS IPA` (`50253055979`), `Build Android APK` (`50253056004`) — все завершились успешно;
+- релиз `v145` содержит `messenger.apk` (80 477 954 байта) и `aiva-ios.ipa` (43 164 227 байт); обе ссылки `releases/latest/download/...` отвечают 200;
+- IPA неподписанный: `Payload/messenger.app`, `CFBundleIdentifier = com.nonghyup.nheconomy.mdm`, `CFBundleShortVersionString = 0.2.7`, `CFBundleVersion = 9`, `CFBundleDisplayName = Aiva`, `_CodeSignature` и `embedded.mobileprovision` отсутствуют;
+- Web/PWA на `https://levminecraft.github.io/fluffy-disco/` отвечает 200: `manifest.json` (`Aiva`, `standalone`, `id`/`start_url`/`scope` = `.`), `sw.js`, `icons/apple-touch-icon-180.png`, в `index.html` есть manifest, apple-touch-icon, iOS-метатеги, theme-color и регистрация service worker;
+- версия проекта осталась `beta-0.2.7`; `settings/version` в Firebase нами не изменялся (при проверке содержит `beta-0.2.7`), правила RTDB не применялись; `compileall`, `ruff`, `pytest` — 88 passed.
