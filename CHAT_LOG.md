@@ -1043,3 +1043,35 @@ altstore сертификат хз какой, и да публикацию ipa 
 - лендинг доступен по `https://levminecraft.github.io/fluffy-disco/site/` (HTTP 200, `text/html; charset=utf-8`), все 15 файлов из `site/` (HTML, CSS, JS, видео, постер, иконки, шрифты, лицензии) отвечают 200 с корректными MIME-типами и совпадают с локальными по SHA-256; поле Website репозитория `LevMinecraft/fluffy-disco` теперь ведёт на лендинг;
 - веб-приложение осталось на `https://levminecraft.github.io/fluffy-disco/` (HTTP 200, `<base href="/fluffy-disco/">`); `/settings/version` в Firebase по-прежнему `"beta-0.2.b"`, правила RTDB не применялись; секреты и подписи не коммитились;
 - 404 в браузере пользователя был получен во время деплоя (workflow завершился в `18:40:10Z`); после завершения страница и ассеты отдаются с кодом 200 (если браузер закэшировал 404 — обновить без кэша).
+
+### Пользователь
+Обнови сайт: он должен открываться быстро и без лагов, но анимация чёрной дыры должна остаться. Сделай нормальный портативный однофайловый Windows EXE, который запускается сразу без установки и установщика, опиши и добавь подпись кода, чтобы SmartScreen не ругался. Адрес сайта — http://aiva.strangled.net/, обнови версию сборки до beta-0.3.0 и почини уведомление об обновлении на мобильных (старый клиент beta-0.2.9 не видел beta-0.2.b). Запиши переписку в CHAT_LOG.md.
+
+### opencode (deepseek)
+Оптимизировал лендинг и перевёл его на версию `beta-0.3.0` и адрес `http://aiva.strangled.net/`:
+- `site/assets/blackhole.mp4` перекодирован в лёгкий файл 960×540, 24 fps, 790 522 байта; добавлен мобильный `site/assets/blackhole-mobile.mp4` (640×360, 24 fps, 563 277 байт, без звука, 17,833 с) и иконка шапки `site/assets/icon-96.png` (8 829 байт);
+- `site/index.html`, `site/styles.css`, `site/app.js`: видео подключается лениво после `load` в простое (`preload="none"`, постер, `data-src`/`data-mobile-src`), на экранах до 720 px берётся мобильный файл; при `Save-Data`, медленном соединении или `prefers-reduced-motion` остаётся постер, видео ставится на паузу в скрытой вкладке; убраны все `backdrop-filter`, CSS-фильтры на видео, тяжёлое размытие свечения hero и мобильная анимация звёзд, обновление шапки при скролле ограничено одним `requestAnimationFrame`;
+- в `canonical` и `og:url` указан `http://aiva.strangled.net/`, `og:image` оставлен абсолютным URL GitHub Pages (кастомный домен отдаёт фреймсет даже для ассетов); карточка «Сайт» и кнопка «Открыть веб-версию» в диалоге iPhone ведут на `http://aiva.strangled.net/`;
+- карточка Windows переписана под портативный однофайловый `.exe` без установки; `SITE.md` и `tests/test_site.py` обновлены (версия `beta-0.3.0`, адрес, портативный EXE, оптимизация).
+
+### opencode (deepseek)
+Сделал портативный Windows EXE вместо установщика Inno Setup и добавил поддержку подписи кода:
+- `tools/package_windows.py` переписан: генерирует `.ico` во временной папке вне `build/`, запускает `flet pack src/main.py -y --name aiva-windows --distpath build/windows-portable --product-name Aiva --product-version <версия> --file-version <числовая версия> --company-name LevMinecraft` и проверяет PE-заголовок и размер; `tools/windows_installer.iss` удалён;
+- `.github/workflows/build-windows.yml`: ставит `pyinstaller`, собирает `build/windows-portable/aiva-windows.exe`, запускает `--self-test` с ожиданием завершения (до 180 с), опционально подписывает через `signtool` (`/fd SHA256 /td SHA256 /tr http://timestamp.digicert.com`) из секретов `WINDOWS_CERTIFICATE_BASE64` и `WINDOWS_CERTIFICATE_PASSWORD` с проверкой `Get-AuthenticodeSignature` (`Status = Valid`) и удалением временного PFX; без секретов сборка остаётся неподписанной (шаг пишет об этом в лог); прикрепляет `aiva-windows.exe` к релизу Android-сборки;
+- `src/main.py`: добавлены `import sys` и быстрый выход по `--self-test` после импортов; диалог обновления Windows говорит о новой портативной версии, кнопка «Запустить», ошибка открытия нейтральная;
+- `WINDOWS_SETUP.md`: описал портативный EXE, SmartScreen, подпись кода (PFX в секретах, `signtool`, `Get-AuthenticodeSignature`, EV/Azure Trusted Signing), обновления и версии; `.gitignore` дополнен `*.pfx`, `*.spec`; `IOS_SETUP.md` и `SITE.md` обновлены под `beta-0.3.0` и `http://aiva.strangled.net/`.
+
+### opencode (deepseek)
+Поднял версию до `beta-0.3.0` и проверил локально:
+- `pyproject.toml` и `APP_VERSION` в `src/main.py` — `beta-0.3.0`; в `tests/test_core.py` добавлены проверки `beta-0.3.0 > beta-0.2.b` и `beta-0.3.0 > beta-0.2.9`, тесты портативной упаковки и workflow Windows, проверки `--self-test` и текстов обновления; `tests/test_site.py` проверяет новый адрес и версию;
+- `compileall`, `ruff`, `pytest` — 125 passed, `node --check site/app.js`, YAML и JSON валидны;
+- локально собран `build/windows-portable/aiva-windows.exe` (75 640 232 байта): метаданные `ProductName = Aiva`, `ProductVersion = beta-0.3.0`, `FileVersion = 0.3.0.0`, `CompanyName = LevMinecraft`, подпись отсутствует; `--self-test` завершился с кодом 0, обычный запуск открывает окно Aiva (Flet);
+- Playwright на 1440×900 и 390×844: ошибок консоли и упавших запросов нет, горизонтальной прокрутки нет, видео подгружается после `load`, диалог iPhone открывается/закрывается с возвратом фокуса, кнопки «Скачать» скроллят к `#releases`.
+
+### opencode (deepseek)
+Запушил `9a40847` в `main`, проверил сборки и релиз `v150`:
+- `Build Android APK` (`50397294952`), `Build iOS IPA` (`50397295175`), `Build Windows EXE` (`50397295125`) и `Deploy Web to GitHub Pages` (`50397294965`) завершились успешно;
+- релиз `v150` (2026-12-18T22:08:39Z) содержит `aiva-windows.exe` (77 774 654 байта), `messenger.apk` (80 725 714 байт) и `aiva-ios.ipa` (43 416 395 байт); постоянные ссылки `releases/latest/download/...` отвечают 200;
+- лендинг на `https://levminecraft.github.io/fluffy-disco/site/` отвечает 200 и содержит `beta-0.3.0`, `http://aiva.strangled.net/`, `blackhole-mobile.mp4`, `icon-96.png`, без `beta-0.2.b`; мобильное и десктопное видео и `icon-96.png` отдаются с кодом 200 и ожидаемыми размерами;
+- `http://aiva.strangled.net/` по-прежнему отдаёт FreeDNS-фреймсет, открывающий веб-версию с GitHub Pages (`/site/` — лендинг); HTTPS на этом домене даёт SSL EOF; изменить привязку без доступа к FreeDNS нельзя;
+- после публикации релиза обновил `/settings/version` в Firebase на `beta-0.3.0` (REST `PUT` вернул 200, чтение подтвердило `"beta-0.3.0"`): новый клиент видит `beta-0.3.0 > beta-0.2.b`, старый клиент `beta-0.2.9` с числовым сравнением видит `0.3.0 > 0.2.9`; правила RTDB не менялись, секреты и сертификаты не коммитились.
