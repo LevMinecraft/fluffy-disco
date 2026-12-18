@@ -927,3 +927,13 @@ altstore сертификат хз какой, и да публикацию ipa 
 - ????? `v144` ???????? `messenger.apk` (80 481 470 ????) ? `aiva-ios.ipa` (43 163 878 ????); ?????????? ?????? `releases/latest/download/messenger.apk` ? `releases/latest/download/aiva-ios.ipa` ?????????? 200;
 - IPA ???????? ????????: `Payload/messenger.app`, `CFBundleIdentifier = com.nonghyup.nheconomy.mdm`, `CFBundleShortVersionString = 0.2.7`, `CFBundleVersion = 8`, `CFBundleDisplayName = Aiva`, `MinimumOSVersion = 15.0`; ??????????????? `_CodeSignature/CodeResources` ? `embedded.mobileprovision` ??? (?????????? ?? ?????????; ??????????? ????? AltStore/SideStore/Sideloadly ????? Apple ID);
 - `compileall`, `ruff`, `pytest` (76 passed), YAML ? `bash -n` ?????????; `/settings/version` ? Firebase ?? ??????? (???????? `beta-0.2.6`), ??????? RTDB ?? ???????????.
+
+### Пользователь
+сделай нормальное отображение времени у сообщений, чтобы у каждого человека синхронизировалось с его часовым поясом, и оставь билд beta-0.2.7
+
+### opencode (deepseek)
+Реализовал локальное отображение времени сообщений без смены версии `beta-0.2.7`:
+- в `src/aiva_core.py` добавлена `format_message_time(value, tz=None)`: разбирает ISO-время из RTDB (UTC, с `+00:00` или `Z`, без таймзоны — как UTC), переводит в локальный часовой пояс устройства через `astimezone()` и возвращает `ЧЧ:ММ`; некорректные значения дают пустую строку;
+- `src/main.py` и `src/main_web.py` используют `format_message_time(data.get('timestamp'))` в `create_bubble()` вместо прямого `strftime` по UTC-строке, поэтому у каждого пользователя время показывается в его часовом поясе (включая Web/PWA и iOS/Android);
+- в `tests/test_core.py` добавлены тесты на разные пояса, `Z`, наивные метки, смещения и некорректные значения; `compileall`, `ruff` и `pytest` проходят (88 passed);
+- версия в `pyproject.toml` и `APP_VERSION` оставлена `beta-0.2.7`; `/settings/version` в Firebase не менялся, правила RTDB не применялись.
