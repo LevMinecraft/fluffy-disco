@@ -978,3 +978,12 @@ altstore сертификат хз какой, и да публикацию ipa 
 - `firebase/database.rules.json`: добавлена валидация `file` для `messages` и `dms` (имя/размер/тип/base64 data URL, лимиты 2 МБ и 2,8 млн символов); правила в Firebase не применялись;
 - версия поднята до `beta-0.2.9` в `pyproject.toml` и `APP_VERSION` в `src/main.py`, обновлены примеры в `IOS_SETUP.md`; `/settings/version` в Firebase не менялся;
 - добавлены тесты на хелперы файлов, некорректные данные, безопасные имена, fallback текста, правила RTDB и подключение в обоих клиентах; `compileall`, `ruff`, `pytest` — 104 passed.
+
+### opencode (deepseek)
+Запушил `bb968b1` в `main` и проверил сборки `beta-0.2.9`:
+- `Deploy Web to GitHub Pages` (`50260933500`), `Build Android APK` (`50260933654`), `Build iOS IPA` (`50260933688`) завершились успешно;
+- релиз `v147` содержит `messenger.apk` (80 719 106 байт) и `aiva-ios.ipa` (43 404 954 байта); обе ссылки `releases/latest/download/...` отвечают 200;
+- IPA неподписанный: `Payload/messenger.app`, `CFBundleIdentifier = com.nonghyup.nheconomy.mdm`, `CFBundleShortVersionString = 0.2.9`, `CFBundleVersion = 11`, `CFBundleDisplayName = Aiva`, `MinimumOSVersion = 15.0`; `_CodeSignature` и `embedded.mobileprovision` в корне приложения отсутствуют;
+- APK и Web-архив `assets/app/app.zip` содержат новую логику вложений (`ATTACH_FILE`, `file_preview`, `pending_file`, `save_file`, `file_download_data`, подсказки «Прикрепить файл»/«Скачать файл», fallback «Файл»);
+- Web/PWA на `https://levminecraft.github.io/fluffy-disco/` отвечает 200, `manifest.json` и `sw.js` на месте;
+- `settings/version` в Firebase не изменялся (остаётся `beta-0.2.9`), правила RTDB не применялись; `compileall`, `ruff`, `pytest` — 104 passed.
