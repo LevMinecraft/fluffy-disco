@@ -957,3 +957,24 @@ altstore сертификат хз какой, и да публикацию ipa 
 - в `firebase/database.rules.json` добавлена валидация поля `sticker` для `messages` и `dms` (правила в Firebase не применялись);
 - версия поднята до `beta-0.2.8` в `pyproject.toml` и `APP_VERSION` в `src/main.py`, обновлены примеры версии в `IOS_SETUP.md`; `/settings/version` в Firebase не менялся;
 - добавлены тесты на каталог стикеров, наличие PNG, `normalize_sticker_id`, текст сообщения и правила; `compileall`, `ruff`, `pytest` — 92 passed.
+
+### Пользователь
+добавь возможность скачивать картинки из сообщений в чате
+
+### opencode (deepseek)
+Реализовал скачивание изображений из сообщений:
+- в `src/aiva_core.py` добавлены `IMAGE_MIME_EXTENSIONS`, `decode_image_data_url()`, `image_download_filename()` и `image_download_data()`: проверяют и декодируют `image` data URL (включая base64 без padding), отклоняют некорректные данные и готовят безопасное имя файла;
+- в `src/main.py` и `src/main_web.py` в футере пузыря сообщения с валидным изображением добавлена кнопка скачивания (`DOWNLOAD`) и обработчик `save_image()`, который вызывает `image_picker.save_file(dialog_title=..., file_name=..., file_type=..., src_bytes=...)`; для Web показывается уведомление о начале скачивания, для ошибок — SnackBar;
+- добавлены тесты на форматы data URL, unpadded base64, некорректные данные, безопасные имена, `image_download_data()` и подключение в обоих клиентах; `compileall`, `ruff`, `pytest` — 95 passed.
+
+### Пользователь
+добавь возможность прикреплять файлы в чат (выбрать файл в диалоге и скачать его из сообщения), это будет билд beta-0.2.9
+
+### opencode (deepseek)
+Реализовал произвольные файловые вложения в сборке `beta-0.2.9` без Firebase Storage и собственного бэкенда:
+- `src/aiva_core.py`: добавлены константы/валидация и хелперы для файлов (`FILE_MAX_BYTES = 2_000_000`, `safe_file_name`, `normalize_file_payload`, `make_file_payload`, `decode_file_data_url`, `file_download_data`, `file_download_filename`, `format_file_size`), MIME определяется по типу/расширению, файл хранится в `messages`/`dms` полем `file` как `{name, size, type, data}` с base64 data URL; `message_text_for_send()` при отсутствии подписи ставит fallback `Файл` (подпись пользователя сохраняется);
+- `src/main.py` и `src/main_web.py`: отдельный `ft.FilePicker` и кнопка `ATTACH_FILE` с `ft.PickFiles(..., allow_multiple=False, with_data=True)`, чтение `bytes` (на mobile/desktop с fallback на `path`), превью файла с именем/размером и удалением, взаимное исключение с фото/стикером, сброс при смене чата/отправке; отправка добавляет поле `file`, пузырь показывает карточку файла и кнопку скачивания через `file_picker.save_file(...)`; polling-подпись, ответы и уведомления учитывают файл, старые клиенты видят текст `Файл` или подпись;
+- исправлена регистрация page-сервисов в обоих клиентах: проверка идёт по идентичности объекта, чтобы два `ft.FilePicker` не считались дубликатом;
+- `firebase/database.rules.json`: добавлена валидация `file` для `messages` и `dms` (имя/размер/тип/base64 data URL, лимиты 2 МБ и 2,8 млн символов); правила в Firebase не применялись;
+- версия поднята до `beta-0.2.9` в `pyproject.toml` и `APP_VERSION` в `src/main.py`, обновлены примеры в `IOS_SETUP.md`; `/settings/version` в Firebase не менялся;
+- добавлены тесты на хелперы файлов, некорректные данные, безопасные имена, fallback текста, правила RTDB и подключение в обоих клиентах; `compileall`, `ruff`, `pytest` — 104 passed.
