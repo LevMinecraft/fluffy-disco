@@ -987,3 +987,17 @@ altstore сертификат хз какой, и да публикацию ipa 
 - APK и Web-архив `assets/app/app.zip` содержат новую логику вложений (`ATTACH_FILE`, `file_preview`, `pending_file`, `save_file`, `file_download_data`, подсказки «Прикрепить файл»/«Скачать файл», fallback «Файл»);
 - Web/PWA на `https://levminecraft.github.io/fluffy-disco/` отвечает 200, `manifest.json` и `sw.js` на месте;
 - `settings/version` в Firebase не изменялся (остаётся `beta-0.2.9`), правила RTDB не применялись; `compileall`, `ruff`, `pytest` — 104 passed.
+
+### Пользователь
+добавь функцию удаления сообщений (как в тг, чтобы можно было удалять у собеседника, либо только у себя), и сделай билд beta-0.2.a
+
+### Пользователь
+еще сделай чтобы в пункте где можно загружать картинки можно было еще загружать (в том числе и скачивать) видео, и сделай билд beta-0.2.b
+
+### opencode (deepseek)
+Объединил оба запроса в сборке `beta-0.2.b` (актуальная версия вместо `beta-0.2.a`):
+- удаление сообщений: в `src/aiva_core.py` добавлены `normalize_deleted_for()`, `is_deleted_for()`, `visible_messages_for()`, `message_deleted_for_path()`; в `src/main.py` и `src/main_web.py` в меню сообщения добавлены пункты «Удалить у всех» (для своих сообщений, физическое удаление через RTDB `DELETE`) и «Удалить у себя» (флаг `deleted_for/<uid> = true`, скрывается только у текущего пользователя); polling/уведомления фильтруют скрытые сообщения, админ-панель по-прежнему может удалять сообщения;
+- видео в том же медиа-пикере, что и фото: `ft.FilePickerFileType.MEDIA`, выбор по MIME/расширению, в `src/aiva_core.py` добавлены `VIDEO_TEXT_FALLBACK = "Видео"`, лимит 2 МБ, `guess_video_mime()`, `normalize_video_payload()`, `make_video_payload()`, `decode_video_data_url()`, `video_download_data()`, `video_download_filename()`; видео хранится прямо в RTDB полем `video` как `{name, size, type, data}` с base64 data URL (без Firebase Storage и своего бэкенда); в обоих клиентах добавлены превью видео, карточка видео в сообщении и кнопка «Скачать видео»; fallback текста «Видео» поддерживается в `message_text_for_send()`;
+- мобильные исправления: диалог стикеров в обоих клиентах переведён на переносимую сетку (`wrap=True`, прокрутка, уменьшенные подписи с `ELLIPSIS`), админ-панель использует `responsive_dialog_size(page.width, page.height)` вместо фиксированных 460×520, добавлены отступы диалога; `APP_VERSION` в `src/main.py` и `pyproject.toml` — `beta-0.2.b`; в iOS workflow буквенный суффикс версии переводится в числовой (`beta-0.2.b` → `0.2.11`), `IOS_SETUP.md` обновлён;
+- `firebase/database.rules.json`: добавлены валидация поля `video` (MIME `video/*`, размер до 2 000 000 байт, data URL до 2 800 000 символов) и правила записи `deleted_for/$uid` для `messages` и `dms`; правила в Firebase не применялись, `/settings/version` не менялся;
+- добавлены тесты на видео-хелперы, удаление, версию, правила и подключение в обоих клиентах; `compileall`, `ruff`, `pytest` — 114 passed.
