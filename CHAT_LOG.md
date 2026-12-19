@@ -1088,3 +1088,24 @@ altstore сертификат хз какой, и да публикацию ipa 
 - обновлены ожидания тестов, добавлена проверка `CompanyName = yoisssss`; `compileall`, `ruff`, `pytest` — 125 passed, YAML/JSON валидны;
 - локальный git: remote переключён на `git@github.com:yoisssss/fluffy-disco.git`, `user.name = yoisssss`, `user.email = 95598747+yoisssss@users.noreply.github.com`;
 - FreeDNS-фреймсет `http://aiva.strangled.net/` всё ещё указывает на старый `levminecraft.github.io/fluffy-disco/` (404) — цель нужно обновить в аккаунте FreeDNS, доступа к нему у меня нет.
+
+### Пользователь
+Переделай сам мессенджер Aiva в дизайн лендинга: тёмный монохромный космос без анимированного фона, та же типографика и стеклянные панели, но сохрани весь функционал и переключатель темы. Выпусти версию `beta-0.4.0`. На сайте с релизами вместо ссылки на GitHub Pages укажи `aiva.strangled.net`. Запиши переписку в `CHAT_LOG.md`.
+
+### opencode (deepseek)
+Переделал интерфейс мессенджера под визуальный язык лендинга и выпустил `beta-0.4.0`:
+- добавлен общий `src/aiva_theme.py`: тёмная/светлая монохромная палитра (`#020203`/`#f7f7f4`, светлая `#f4f4f0`/`#0a0a0c`), статичный космический фон без анимации (`CosmicBackdrop`, `screen_stack`), стеклянные панели/карточки, поля, кнопки, диалоги, снекбары, чипы и заголовки; подключены локальные шрифты `src/assets/fonts/Manrope.ttf` и `Unbounded.ttf` (OFL-лицензии рядом) через `page.fonts` как `fonts/Manrope.ttf` и `fonts/Unbounded.ttf`;
+- `src/main.py` (native Windows/Android/iOS) и `src/main_web.py` (web/Pyodide) переведены на новую тему: вход, регистрация, верификация, техработы, сайдбар, чаты, пузыри входящих/исходящих сообщений, медиа/файлы/видео/стикеры, реакции, ответы, удаление, поиск, настройки, информация о чате, админ-панель, уведомления и диалоги обновления; сохранены все запросы/форматы данных и поведение сайдбара (native 272↔0 при ширине <700, web overlay 248–300 px со scrim);
+- переключатель темы пересобирает раскладку в выбранной светлой/тёмной палитре с сохранением активного чата и очисткой старой presence/poll задач; вёрстка проверена локальным Flet web-запуском (`src/main.py`): экран входа и экран техработ отрисованы без ошибок консоли, шрифты Manrope/Unbounded загружаются;
+- версия поднята до `beta-0.4.0` в `pyproject.toml`, `APP_VERSION` обоих приложений, `site/index.html`, `SITE.md`, `IOS_SETUP.md`, `WINDOWS_SETUP.md`, комментарии `build-ios.yml` и тестах; добавлены проверки упорядочивания `beta-0.4.0` в `tests/test_core.py` и версии сайта в `tests/test_site.py`;
+- на лендинге карточка «Сайт» и кнопка «Открыть веб-версию» в окне iPhone теперь ведут на `http://aiva.strangled.net/` (описание обновлено), актуальный релиз — `v152`; тесты обновлены;
+- локальные проверки: `compileall`, `ruff`, `pytest` — 127 passed, `node --check site/app.js`, YAML/JSON и `git diff --check` без ошибок; коммиты `f213932` (тема и `beta-0.4.0`), `ad4d049` (релиз `v152` на лендинге), `bfabc1c` (ссылки на `aiva.strangled.net`).
+
+### opencode (deepseek)
+Опубликовал `beta-0.4.0` и проверил релиз `v152`:
+- GitHub Actions: `Build Android APK` #152 (`50484933376`), `Build Windows EXE` (`50484933338`), `Build iOS IPA` (`50484933393`) и `Deploy Web to GitHub Pages` (`50484933395`) — success; повторные деплои сайта `50485873801` и `50486232313` — success;
+- релиз `v152` (2026-12-19T12:10:22Z) содержит `aiva-windows.exe` (77 795 852 байта), `messenger.apk` (81 213 658 байт) и `aiva-ios.ipa` (43 906 064 байта); постоянные ссылки `releases/latest/download/...` отвечают 200 с ожидаемыми типами;
+- Windows-сборка проверена workflow: `CompanyName = yoisssss`, `ProductVersion = beta-0.4.0` (`FileVersion 0.4.0.0`), `--self-test`; iOS: `CFBundleShortVersionString = 0.4.0`;
+- `/settings/version` в Firebase обновлён через REST `PUT` (200), чтение подтвердило `beta-0.4.0`; правила RTDB не менялись;
+- лендинг на `https://yoisssss.github.io/fluffy-disco/site/` отвечает 200, содержит `beta-0.4.0`, `v152` и 4 ссылки на `http://aiva.strangled.net/` (карточка «Сайт», кнопка в окне iPhone, canonical и `og:url`), без `v151`; живой веб-клиент на `https://yoisssss.github.io/fluffy-disco/` отдаёт шрифты `/fonts/Manrope.ttf` и `/fonts/Unbounded.ttf` (200) и рисует новый экран (сейчас в Firebase включены техработы — экран обслуживания в новой теме, `Aiva Messenger · beta-0.4.0`);
+- FreeDNS-фреймсет `http://aiva.strangled.net/` теперь указывает на `https://yoisssss.github.io/fluffy-disco/` (HTTP 200, HTTPS на домене по-прежнему недоступен); секреты, сертификаты и правила RTDB не коммитились.
