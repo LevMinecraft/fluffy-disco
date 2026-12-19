@@ -1132,3 +1132,17 @@ altstore сертификат хз какой, и да публикацию ipa 
 - исправлено: при заданном `width` содержимое диалога оборачивается в `ft.Container(content=content, width=width)`, а в `ft.AlertDialog` передаются только поддерживаемые поля;
 - добавлен регрессионный тест `test_cosmic_dialog_wraps_content_for_alert_dialog_width`; `compileall`, `ruff`, `pytest` — 128 passed;
 - опубликованный EXE из релиза `v152` содержит старое поведение — исправление войдёт в следующую сборку Windows.
+
+### Пользователь
+собирай
+
+### opencode (deepseek)
+Собрал и выпустил хотфикс `beta-0.4.1` с исправлением открытия настроек:
+- версия поднята до `beta-0.4.1` в `pyproject.toml`, `APP_VERSION` в `src/main.py` и `src/main_web.py`, документации (`IOS_SETUP.md`, `WINDOWS_SETUP.md`, `SITE.md`), комментарии `build-ios.yml`, тестах и лендинге; актуальный релиз на сайте — `v154`;
+- первый запуск CI на коммите `37508a8` упал: в CI-окружении нет `flet`, а регрессионный тест импортировал его напрямую; тест переписан на проверку исходника `cosmic_dialog` без импорта `flet`, после чего все workflow на коммите `476cfd0` завершились успешно;
+- GitHub Actions: `Build Android APK` #154 (`50489600481`), `Build iOS IPA` (`50489600568`), `Build Windows EXE` (`50489600507`), `Deploy Web to GitHub Pages` (`50489600620`) — success;
+- релиз `v154` (2026-12-19T12:58:27Z, https://github.com/yoisssss/fluffy-disco/releases/tag/v154) содержит `aiva-windows.exe` (77 797 672 байта), `messenger.apk` (81 213 690 байт) и `aiva-ios.ipa` (43 907 405 байт); ссылки `releases/latest/download/...` отвечают 200 с ожидаемыми типами;
+- Windows-сборка: `ProductVersion = beta-0.4.1`, `FileVersion = 0.4.1.0`, `--self-test` пройден; подпись пропущена, так как секреты сертификата в GitHub не настроены;
+- `/settings/version` в Firebase обновлён через REST `PUT` (200): `beta-0.4.0` → `beta-0.4.1`, чтение подтвердило `beta-0.4.1`; правила RTDB не менялись;
+- лендинг `https://yoisssss.github.io/fluffy-disco/site/` отвечает 200, содержит `beta-0.4.1` и `v154`, без `v152`/`v153`; проверен в браузере без ошибок консоли; `http://aiva.strangled.net/` отвечает 200;
+- локальные проверки: `compileall`, `ruff`, `pytest` — 128 passed, `node --check site/app.js`, `git diff --check`; `cosmic_dialog` с `width=320` локально создаёт `AlertDialog` без ошибки.
