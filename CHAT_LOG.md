@@ -1109,3 +1109,26 @@ altstore сертификат хз какой, и да публикацию ipa 
 - `/settings/version` в Firebase обновлён через REST `PUT` (200), чтение подтвердило `beta-0.4.0`; правила RTDB не менялись;
 - лендинг на `https://yoisssss.github.io/fluffy-disco/site/` отвечает 200, содержит `beta-0.4.0`, `v152` и 4 ссылки на `http://aiva.strangled.net/` (карточка «Сайт», кнопка в окне iPhone, canonical и `og:url`), без `v151`; живой веб-клиент на `https://yoisssss.github.io/fluffy-disco/` отдаёт шрифты `/fonts/Manrope.ttf` и `/fonts/Unbounded.ttf` (200) и рисует новый экран (сейчас в Firebase включены техработы — экран обслуживания в новой теме, `Aiva Messenger · beta-0.4.0`);
 - FreeDNS-фреймсет `http://aiva.strangled.net/` теперь указывает на `https://yoisssss.github.io/fluffy-disco/` (HTTP 200, HTTPS на домене по-прежнему недоступен); секреты, сертификаты и правила RTDB не коммитились.
+
+### Пользователь
+как мне получить цифровую подпись для приложения на Windows, чтобы не было предупреждения SmartScreen?
+
+### opencode (deepseek)
+- объяснил разницу между самоподписанным сертификатом (не убирает SmartScreen у других пользователей), OV Code Signing (репутация набирается постепенно; нужен PFX/облачная подпись) и EV/Azure Trusted Signing (репутация сразу);
+- в `build-windows.yml` уже есть опциональная подпись через `signtool` при заданных секретах `WINDOWS_CERTIFICATE_BASE64` и `WINDOWS_CERTIFICATE_PASSWORD`; для Azure нужен отдельный workflow через Microsoft Trusted Signing Action.
+
+### Пользователь
+3 вариант с азуре бесплатен
+
+### opencode (deepseek)
+- проверил актуальные тарифы Microsoft: Azure Trusted Signing (сейчас Azure Artifact Signing) не бесплатен — Basic $9.99/мес (5 000 подписей, далее $0.005 за подпись), Premium $99.99/мес (100 000 подписей); бесплатный кредит Azure $200 действует только 30 дней;
+- Public Trust для физлиц доступен только в США и Канаде, для организаций — в ограниченном списке стран; Private Trust предупреждения SmartScreen не снимает, поэтому для пользователя из России вариант с Azure Public Trust недоступен.
+
+### Пользователь
+Ошибка приложения: `AlertDialog.__init__() got an unexpected keyword argument 'width'` в ПК приложении при открытии настроек.
+
+### opencode (deepseek)
+- причина: в Flet 1.1.4 у `ft.AlertDialog` нет аргумента `width`, а общий `cosmic_dialog` в `src/aiva_theme.py` передавал `width` в конструктор — падало открытие настроек и поиска в `src/main.py` и `src/main_web.py`;
+- исправлено: при заданном `width` содержимое диалога оборачивается в `ft.Container(content=content, width=width)`, а в `ft.AlertDialog` передаются только поддерживаемые поля;
+- добавлен регрессионный тест `test_cosmic_dialog_wraps_content_for_alert_dialog_width`; `compileall`, `ruff`, `pytest` — 128 passed;
+- опубликованный EXE из релиза `v152` содержит старое поведение — исправление войдёт в следующую сборку Windows.
