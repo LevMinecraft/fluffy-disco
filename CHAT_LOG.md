@@ -142,7 +142,7 @@ Compressing objects: 100% (6/6), done.
 Writing objects: 100% (6/6), 903 bytes | 56.00 KiB/s, done.
 Total 6 (delta 3), reused 0 (delta 0), pack-reused 0 (from 0)
 remote: Resolving deltas: 100% (3/3), completed with 3 local objects.
-To github.com:LevMinecraft/fluffy-disco.git
+To github.com:yoisssss/fluffy-disco.git
    3bbec77..51c6d38  main -> main
 ```
 
@@ -337,7 +337,7 @@ C:\Users\yoisss>winget install --id GitHub.cli
 Запуск установки пакета...
 Успешно установлено
 
-C:\Users\yoisss>gh repo clone LevMinecraft/fluffy-disco
+C:\Users\yoisss>gh repo clone yoisssss/fluffy-disco
 ```
 
 ### Алиса
@@ -449,7 +449,7 @@ git push
 Пояснения:
 - `git add` уже сделан, файл в очереди — коммит его подхватит.
 - Email вида `%GH_LOGIN%@users.noreply.github.com` — стандартный «приватный» адрес GitHub, он не раскрывает вашу почту и коммиты всё равно привяжутся к вашему профилю.
-- Если `for /f` вдруг не сработает в вашей консоли, просто вписать логин руками: `git config --global user.name "LevMinecraft"` и `git config --global user.email "LevMinecraft@users.noreply.github.com"`.
+- Если `for /f` вдруг не сработает в вашей консоли, просто вписать логин руками: `git config --global user.name "yoisssss"` и `git config --global user.email "yoisssss@users.noreply.github.com"`.
 
 После пуша заглянуть во вкладку **Actions** — там стартует сборка. Как только завершится, APK появится в релизах.
 
@@ -498,7 +498,7 @@ git push
 - Исправлена иконка приложения: добавлены поля под круглую маску лончера (файл `src/assets/icon.png`, 1024×1024).
 - Обновление приложения переведено на скачивание через браузер в «Загрузки» (`page.launch_url(UPDATE_URL)` вместо внутренней загрузки с прогресс-баром).
 - **beta-0.1.3** — итоговая версия сборки.
-- Работа перенесена с сервера (Termux) на Windows-машину: установлен GitHub CLI (`winget install --id GitHub.cli`), репозиторий `LevMinecraft/fluffy-disco` склонирован в `C:\Users\yoisss\fluffy-disco`, настроена авторизация через `gh auth login` и `gh auth setup-git`.
+- Работа перенесена с сервера (Termux) на Windows-машину: установлен GitHub CLI (`winget install --id GitHub.cli`), репозиторий `yoisssss/fluffy-disco` склонирован в `C:\Users\yoisss\fluffy-disco`, настроена авторизация через `gh auth login` и `gh auth setup-git`.
 - Напоминания: Firebase `settings/version` = `beta-0.1.3`; строка истории «beta-0.0.c → beta-0.0.d» в старом логе была испорчена sed-заменой (стала «beta-0.0.c → beta-0.1.1»).
 - Версия beta-0.1.4: исправлено открытие ссылки обновления (UrlLauncher вместо launch_url).
 - Версия beta-0.1.5: обновление качается внутри приложения, кодировка main.py восстановлена.
@@ -779,7 +779,7 @@ altstore сертификат хз какой, и да публикацию ipa 
 Учёл, что друг пользуется AltStore: AltStore сам подписывает IPA через Apple ID пользователя, поэтому тип сертификата не важен — достаточно дать ему неподписанный IPA по постоянной ссылке.
 
 Реализовано:
-- в `.github/workflows/build-ios.yml` добавлено право `contents: write`, выход `raw_version` и шаг **Publish IPA to GitHub Release**: после сборки и загрузки артефакта IPA копируется в `aiva-ios.ipa` и загружается (`gh release upload --clobber`) в плавающий релиз с тегом `ios-latest`; релиз помечен `prerelease` и `--latest=false`, чтобы не перехватывать `/releases/latest` у Android APK; ссылка для скачивания: `https://github.com/LevMinecraft/fluffy-disco/releases/download/ios-latest/aiva-ios.ipa`;
+- в `.github/workflows/build-ios.yml` добавлено право `contents: write`, выход `raw_version` и шаг **Publish IPA to GitHub Release**: после сборки и загрузки артефакта IPA копируется в `aiva-ios.ipa` и загружается (`gh release upload --clobber`) в плавающий релиз с тегом `ios-latest`; релиз помечен `prerelease` и `--latest=false`, чтобы не перехватывать `/releases/latest` у Android APK; ссылка для скачивания: `https://github.com/yoisssss/fluffy-disco/releases/download/ios-latest/aiva-ios.ipa`;
 - в `IOS_SETUP.md` добавлены постоянная ссылка, описание релиза `ios-latest` и пошаговая установка через AltStore;
 - версия приложения не менялась (`beta-0.2.5`).
 
@@ -809,7 +809,7 @@ altstore сертификат хз какой, и да публикацию ipa 
 - в релизе `v139` (версия `beta-0.2.6`) лежат оба файла: `aiva-ios.ipa` и `messenger.apk`; проверил скачивание по постоянным ссылкам (HTTP 200);
 - отдельный релиз `ios-latest` больше не нужен: IPA прикрепляется к релизу Android-сборки;
 - `.github/workflows/build-ios.yml` находит успешный Android-workflow для того же коммита через GitHub Actions API и загружает `aiva-ios.ipa` в релиз `v<номер Android-сборки>`; добавлено право `actions: read`;
-- в `IOS_SETUP.md` обновлена инструкция: постоянная ссылка на последнюю сборку IPA — `https://github.com/LevMinecraft/fluffy-disco/releases/latest/download/aiva-ios.ipa`, версия указана как `beta-0.2.6`;
+- в `IOS_SETUP.md` обновлена инструкция: постоянная ссылка на последнюю сборку IPA — `https://github.com/yoisssss/fluffy-disco/releases/latest/download/aiva-ios.ipa`, версия указана как `beta-0.2.6`;
 - версия `beta-0.2.6` не менялась, `/settings/version` в Firebase не трогался.
 
 ### opencode (deepseek)
@@ -921,7 +921,7 @@ altstore сертификат хз какой, и да публикацию ipa 
 
 ### opencode (deepseek)
 ??????????? ????????? ???????? `115b971` ? `main` ? ???????? ??????:
-- `Deploy Web to GitHub Pages` (`50039670461`) ? ???????; ?? `https://levminecraft.github.io/fluffy-disco/` ???????? `manifest.json` (Aiva, `standalone`, `id`/`start_url`/`scope` = `.`, ????? `#000000`, ?????? 192/512 ? maskable), `sw.js` ? network-only ???????????? ??? `caches`, `icons/apple-touch-icon-180.png` 180?180 RGB, ? `index.html` ???? theme-color, `apple-mobile-web-app-capable`, apple-touch-icon 180, manifest ? ??????????? service worker;
+- `Deploy Web to GitHub Pages` (`50039670461`) ? ???????; ?? `https://yoisssss.github.io/fluffy-disco/` ???????? `manifest.json` (Aiva, `standalone`, `id`/`start_url`/`scope` = `.`, ????? `#000000`, ?????? 192/512 ? maskable), `sw.js` ? network-only ???????????? ??? `caches`, `icons/apple-touch-icon-180.png` 180?180 RGB, ? `index.html` ???? theme-color, `apple-mobile-web-app-capable`, apple-touch-icon 180, manifest ? ??????????? service worker;
 - `Build Android APK` (`50039670601`) ? ???????;
 - `Build iOS IPA` (`50039670593`) ? ???????: ????????????? ????? ?????? ??? ???????? ???????, ????????, ???????? ? ?????????? ? ??????;
 - ????? `v144` ???????? `messenger.apk` (80 481 470 ????) ? `aiva-ios.ipa` (43 163 878 ????); ?????????? ?????? `releases/latest/download/messenger.apk` ? `releases/latest/download/aiva-ios.ipa` ?????????? 200;
@@ -943,7 +943,7 @@ altstore сертификат хз какой, и да публикацию ipa 
 - `Deploy Web to GitHub Pages` (`50253055975`), `Build iOS IPA` (`50253055979`), `Build Android APK` (`50253056004`) — все завершились успешно;
 - релиз `v145` содержит `messenger.apk` (80 477 954 байта) и `aiva-ios.ipa` (43 164 227 байт); обе ссылки `releases/latest/download/...` отвечают 200;
 - IPA неподписанный: `Payload/messenger.app`, `CFBundleIdentifier = com.nonghyup.nheconomy.mdm`, `CFBundleShortVersionString = 0.2.7`, `CFBundleVersion = 9`, `CFBundleDisplayName = Aiva`, `_CodeSignature` и `embedded.mobileprovision` отсутствуют;
-- Web/PWA на `https://levminecraft.github.io/fluffy-disco/` отвечает 200: `manifest.json` (`Aiva`, `standalone`, `id`/`start_url`/`scope` = `.`), `sw.js`, `icons/apple-touch-icon-180.png`, в `index.html` есть manifest, apple-touch-icon, iOS-метатеги, theme-color и регистрация service worker;
+- Web/PWA на `https://yoisssss.github.io/fluffy-disco/` отвечает 200: `manifest.json` (`Aiva`, `standalone`, `id`/`start_url`/`scope` = `.`), `sw.js`, `icons/apple-touch-icon-180.png`, в `index.html` есть manifest, apple-touch-icon, iOS-метатеги, theme-color и регистрация service worker;
 - версия проекта осталась `beta-0.2.7`; `settings/version` в Firebase нами не изменялся (при проверке содержит `beta-0.2.7`), правила RTDB не применялись; `compileall`, `ruff`, `pytest` — 88 passed.
 
 ### Пользователь
@@ -985,7 +985,7 @@ altstore сертификат хз какой, и да публикацию ipa 
 - релиз `v147` содержит `messenger.apk` (80 719 106 байт) и `aiva-ios.ipa` (43 404 954 байта); обе ссылки `releases/latest/download/...` отвечают 200;
 - IPA неподписанный: `Payload/messenger.app`, `CFBundleIdentifier = com.nonghyup.nheconomy.mdm`, `CFBundleShortVersionString = 0.2.9`, `CFBundleVersion = 11`, `CFBundleDisplayName = Aiva`, `MinimumOSVersion = 15.0`; `_CodeSignature` и `embedded.mobileprovision` в корне приложения отсутствуют;
 - APK и Web-архив `assets/app/app.zip` содержат новую логику вложений (`ATTACH_FILE`, `file_preview`, `pending_file`, `save_file`, `file_download_data`, подсказки «Прикрепить файл»/«Скачать файл», fallback «Файл»);
-- Web/PWA на `https://levminecraft.github.io/fluffy-disco/` отвечает 200, `manifest.json` и `sw.js` на месте;
+- Web/PWA на `https://yoisssss.github.io/fluffy-disco/` отвечает 200, `manifest.json` и `sw.js` на месте;
 - `settings/version` в Firebase не изменялся (остаётся `beta-0.2.9`), правила RTDB не применялись; `compileall`, `ruff`, `pytest` — 104 passed.
 
 ### Пользователь
@@ -1014,7 +1014,7 @@ altstore сертификат хз какой, и да публикацию ipa 
 - `pyproject.toml`: добавлен `[tool.flet.windows]` с `artifact = "Aiva"`;
 - `src/main.py`: для Windows-клиента обновление скачивает `aiva-windows.exe` (`WINDOWS_UPDATE_URL`) и открывает установщик через `os.startfile`, `FletApkInstaller` на Windows не создаётся; для Android/iOS поведение сохранено;
 - `tools/package_windows.py` и `tools/windows_installer.iss`: проверяют `build/windows/Aiva.exe`, делают `.ico` из `src/assets/icon.png`, собирают установщик для текущего пользователя без прав администратора (`PrivilegesRequired=lowest`, `x64compatible`), с ярлыком Aiva и числовой версией `beta-0.2.b` → `0.2.11.0`;
-- `WINDOWS_SETUP.md`: описал сборку, установку, предупреждение SmartScreen и обновления; ссылка на последний EXE — `https://github.com/LevMinecraft/fluffy-disco/releases/latest/download/aiva-windows.exe`;
+- `WINDOWS_SETUP.md`: описал сборку, установку, предупреждение SmartScreen и обновления; ссылка на последний EXE — `https://github.com/yoisssss/fluffy-disco/releases/latest/download/aiva-windows.exe`;
 - добавлены проверки workflow, `.iss`, конвертации версии и Windows-обновления; локальные `compileall`, `ruff`, `pytest` — 117 passed, YAML и JSON валидны; компиляция Windows-приложения выполняется только в GitHub Actions, локальная пробная сборка остановлена и удалена;
 - `/settings/version` в Firebase не менялся; правила RTDB не применялись; секреты и подписи не коммитились.
 
@@ -1023,7 +1023,7 @@ altstore сертификат хз какой, и да публикацию ipa 
 - `Build Windows EXE` (`50346694942`), `Build Android APK` (`50346694962`), `Build iOS IPA` (`50346694480`) и `Deploy Web to GitHub Pages` (`50346695713`) завершились успешно;
 - релиз `v149` содержит `messenger.apk` (80 725 782 байта), `aiva-ios.ipa` (43 414 881 байт) и `aiva-windows.exe` (39 318 415 байт, `application/x-msdownload`); постоянные ссылки `releases/latest/download/...` для всех трёх файлов отвечают 200;
 - Windows-сборка выполнена на `windows-latest`: `flet build windows` собрал `Aiva.exe`, `tools/package_windows.py` и Inno Setup создали `aiva-windows.exe` с версией `beta-0.2.b` → `0.2.11.0` (build 1); шаг проверки выполнил тихую установку в `RUNNER_TEMP` и подтвердил появление установленного `Aiva.exe`, после чего EXE был прикреплён к релизу `v149`;
-- Web-версия на `https://levminecraft.github.io/fluffy-disco/` отвечает 200; `/settings/version` в Firebase остаётся `beta-0.2.b`, правила RTDB не применялись; секреты и подписи не коммитились.
+- Web-версия на `https://yoisssss.github.io/fluffy-disco/` отвечает 200; `/settings/version` в Firebase остаётся `beta-0.2.b`, правила RTDB не применялись; секреты и подписи не коммитились.
 
 ### Пользователь
 так а теперь мне можешь сделать отдельный красивый сайт в темно белых тонах космических с черной дырой на фоне (прикрепил анимацию на фоне), на которой будет примерно то что я набросал на эскизе который я прикрепил, когда человек в релизах нажмет на кнопку айфон, то сделай ему предупреждение что это .ipa файл, который нужно подписывать самому через e-sign, и если человек не сильно разбирается то пусть лучше прикрепит сайт как приложение (объясни ему это нормально), любая кнопка скачать на сайте ведет на фрагмент сайта с релизами, если есть еще вопросы по функционалу задавай
@@ -1033,15 +1033,15 @@ altstore сертификат хз какой, и да публикацию ipa 
 - `site/index.html`, `site/styles.css`, `site/app.js`: тёмно-белая космическая тема, на фиксированном фоне зацикленная чёрная дыра `site/assets/blackhole.mp4` (960×540, 17,8 с, 1,3 МБ, без звука, autoplay/muted/loop/playsinline, постер, пауза при `prefers-reduced-motion`); локальные шрифты Manrope и Unbounded с OFL-лицензиями и иконки из `src/assets/icon.png`;
 - структура по эскизу: шапка «Aiva Messenger» и кнопка «Скачать», герой-блок с названием Aiva, описанием и кнопкой «Скачать», 4 карточки возможностей (чаты, фото/видео/файлы, стикеры и реакции, уведомления и присутствие), блок «Релизы» с карточками Windows (`.exe`), iPhone (`.ipa`), Android (`.apk`) и «Сайт» (PWA), подвал «сделан by yoisss ❤»; все обычные кнопки «Скачать» ведут на `#releases`, карточки релизов скачивают файлы последнего релиза;
 - карточка iPhone — ссылка на `aiva-ios.ipa` с прогрессивным улучшением: по клику открывается доступное модальное окно-предупреждение, что `.ipa` нужно подписывать самостоятельно через ESign (e-sign) и что подпись действует ограниченное время; менее опытным пользователям предлагается «Добавьте сайт как приложение» — открыть веб-версию Aiva в Safari, «Поделиться» → «На экран „Домой“», без ESign и сертификатов; основной белой кнопкой сделано «Открыть веб-версию», второстепенной — «Скачать .ipa»; в окне есть закрытие по Esc/крестику/фону, возврат фокуса, блокировка прокрутки фона и закреплённые кнопки действий с прокручиваемым содержимым на мобильных;
-- `.github/workflows/deploy-web.yml`: добавлен шаг «Add landing page», копирующий `site/.` в `build/web/site/` перед загрузкой артефакта GitHub Pages; веб-приложение остаётся в корне `/fluffy-disco/`, лендинг публикуется по адресу `https://levminecraft.github.io/fluffy-disco/site/`;
+- `.github/workflows/deploy-web.yml`: добавлен шаг «Add landing page», копирующий `site/.` в `build/web/site/` перед загрузкой артефакта GitHub Pages; веб-приложение остаётся в корне `/fluffy-disco/`, лендинг публикуется по адресу `https://yoisssss.github.io/fluffy-disco/site/`;
 - `SITE.md`: описал адреса, локальный просмотр, содержимое, публикацию и проверки; `tests/test_site.py` проверяет разметку, локальные ассеты, ссылки, окно iPhone, прогрессивное улучшение, CSS/JS и шаг workflow;
 - проверки: `compileall`, `ruff`, `pytest` — 123 passed, `node --check site/app.js`, YAML и JSON валидны; Playwright-проверка на 1440×900 и 390×844: нет ошибок консоли и упавших запросов, нет горизонтального переполнения, видео играет, все reveal-блоки появляются, диалог блокирует фон и возвращает фокус, кнопки действий видны, кнопка «Скачать» прокручивает к релизам; `/settings/version`, правила RTDB и секреты не затрагивались.
 
 ### opencode (deepseek)
 Опубликовал сайт и проверил GitHub Pages:
 - пуш `84c1d73` в `main` с `[skip ci]` не запустил сборки приложений; workflow `Deploy Web to GitHub Pages` запущен вручную (`gh workflow run deploy-web.yml --ref main`), run `50362129655` завершился успешно: job `test` (compile/ruff/pytest), `build` (Flutter web, spinner, PWA, шаг «Add landing page», загрузка артефакта) и `deploy` — success;
-- лендинг доступен по `https://levminecraft.github.io/fluffy-disco/site/` (HTTP 200, `text/html; charset=utf-8`), все 15 файлов из `site/` (HTML, CSS, JS, видео, постер, иконки, шрифты, лицензии) отвечают 200 с корректными MIME-типами и совпадают с локальными по SHA-256; поле Website репозитория `LevMinecraft/fluffy-disco` теперь ведёт на лендинг;
-- веб-приложение осталось на `https://levminecraft.github.io/fluffy-disco/` (HTTP 200, `<base href="/fluffy-disco/">`); `/settings/version` в Firebase по-прежнему `"beta-0.2.b"`, правила RTDB не применялись; секреты и подписи не коммитились;
+- лендинг доступен по `https://yoisssss.github.io/fluffy-disco/site/` (HTTP 200, `text/html; charset=utf-8`), все 15 файлов из `site/` (HTML, CSS, JS, видео, постер, иконки, шрифты, лицензии) отвечают 200 с корректными MIME-типами и совпадают с локальными по SHA-256; поле Website репозитория `yoisssss/fluffy-disco` теперь ведёт на лендинг;
+- веб-приложение осталось на `https://yoisssss.github.io/fluffy-disco/` (HTTP 200, `<base href="/fluffy-disco/">`); `/settings/version` в Firebase по-прежнему `"beta-0.2.b"`, правила RTDB не применялись; секреты и подписи не коммитились;
 - 404 в браузере пользователя был получен во время деплоя (workflow завершился в `18:40:10Z`); после завершения страница и ассеты отдаются с кодом 200 (если браузер закэшировал 404 — обновить без кэша).
 
 ### Пользователь
@@ -1056,7 +1056,7 @@ altstore сертификат хз какой, и да публикацию ipa 
 
 ### opencode (deepseek)
 Сделал портативный Windows EXE вместо установщика Inno Setup и добавил поддержку подписи кода:
-- `tools/package_windows.py` переписан: генерирует `.ico` во временной папке вне `build/`, запускает `flet pack src/main.py -y --name aiva-windows --distpath build/windows-portable --product-name Aiva --product-version <версия> --file-version <числовая версия> --company-name LevMinecraft` и проверяет PE-заголовок и размер; `tools/windows_installer.iss` удалён;
+- `tools/package_windows.py` переписан: генерирует `.ico` во временной папке вне `build/`, запускает `flet pack src/main.py -y --name aiva-windows --distpath build/windows-portable --product-name Aiva --product-version <версия> --file-version <числовая версия> --company-name yoisssss` и проверяет PE-заголовок и размер; `tools/windows_installer.iss` удалён;
 - `.github/workflows/build-windows.yml`: ставит `pyinstaller`, собирает `build/windows-portable/aiva-windows.exe`, запускает `--self-test` с ожиданием завершения (до 180 с), опционально подписывает через `signtool` (`/fd SHA256 /td SHA256 /tr http://timestamp.digicert.com`) из секретов `WINDOWS_CERTIFICATE_BASE64` и `WINDOWS_CERTIFICATE_PASSWORD` с проверкой `Get-AuthenticodeSignature` (`Status = Valid`) и удалением временного PFX; без секретов сборка остаётся неподписанной (шаг пишет об этом в лог); прикрепляет `aiva-windows.exe` к релизу Android-сборки;
 - `src/main.py`: добавлены `import sys` и быстрый выход по `--self-test` после импортов; диалог обновления Windows говорит о новой портативной версии, кнопка «Запустить», ошибка открытия нейтральная;
 - `WINDOWS_SETUP.md`: описал портативный EXE, SmartScreen, подпись кода (PFX в секретах, `signtool`, `Get-AuthenticodeSignature`, EV/Azure Trusted Signing), обновления и версии; `.gitignore` дополнен `*.pfx`, `*.spec`; `IOS_SETUP.md` и `SITE.md` обновлены под `beta-0.3.0` и `http://aiva.strangled.net/`.
@@ -1065,13 +1065,26 @@ altstore сертификат хз какой, и да публикацию ipa 
 Поднял версию до `beta-0.3.0` и проверил локально:
 - `pyproject.toml` и `APP_VERSION` в `src/main.py` — `beta-0.3.0`; в `tests/test_core.py` добавлены проверки `beta-0.3.0 > beta-0.2.b` и `beta-0.3.0 > beta-0.2.9`, тесты портативной упаковки и workflow Windows, проверки `--self-test` и текстов обновления; `tests/test_site.py` проверяет новый адрес и версию;
 - `compileall`, `ruff`, `pytest` — 125 passed, `node --check site/app.js`, YAML и JSON валидны;
-- локально собран `build/windows-portable/aiva-windows.exe` (75 640 232 байта): метаданные `ProductName = Aiva`, `ProductVersion = beta-0.3.0`, `FileVersion = 0.3.0.0`, `CompanyName = LevMinecraft`, подпись отсутствует; `--self-test` завершился с кодом 0, обычный запуск открывает окно Aiva (Flet);
+- локально собран `build/windows-portable/aiva-windows.exe` (75 640 232 байта): метаданные `ProductName = Aiva`, `ProductVersion = beta-0.3.0`, `FileVersion = 0.3.0.0`, `CompanyName = yoisssss`, подпись отсутствует; `--self-test` завершился с кодом 0, обычный запуск открывает окно Aiva (Flet);
 - Playwright на 1440×900 и 390×844: ошибок консоли и упавших запросов нет, горизонтальной прокрутки нет, видео подгружается после `load`, диалог iPhone открывается/закрывается с возвратом фокуса, кнопки «Скачать» скроллят к `#releases`.
 
 ### opencode (deepseek)
 Запушил `9a40847` в `main`, проверил сборки и релиз `v150`:
 - `Build Android APK` (`50397294952`), `Build iOS IPA` (`50397295175`), `Build Windows EXE` (`50397295125`) и `Deploy Web to GitHub Pages` (`50397294965`) завершились успешно;
 - релиз `v150` (2026-12-18T22:08:39Z) содержит `aiva-windows.exe` (77 774 654 байта), `messenger.apk` (80 725 714 байт) и `aiva-ios.ipa` (43 416 395 байт); постоянные ссылки `releases/latest/download/...` отвечают 200;
-- лендинг на `https://levminecraft.github.io/fluffy-disco/site/` отвечает 200 и содержит `beta-0.3.0`, `http://aiva.strangled.net/`, `blackhole-mobile.mp4`, `icon-96.png`, без `beta-0.2.b`; мобильное и десктопное видео и `icon-96.png` отдаются с кодом 200 и ожидаемыми размерами;
+- лендинг на `https://yoisssss.github.io/fluffy-disco/site/` отвечает 200 и содержит `beta-0.3.0`, `http://aiva.strangled.net/`, `blackhole-mobile.mp4`, `icon-96.png`, без `beta-0.2.b`; мобильное и десктопное видео и `icon-96.png` отдаются с кодом 200 и ожидаемыми размерами;
 - `http://aiva.strangled.net/` по-прежнему отдаёт FreeDNS-фреймсет, открывающий веб-версию с GitHub Pages (`/site/` — лендинг); HTTPS на этом домене даёт SSL EOF; изменить привязку без доступа к FreeDNS нельзя;
 - после публикации релиза обновил `/settings/version` в Firebase на `beta-0.3.0` (REST `PUT` вернул 200, чтение подтвердило `"beta-0.3.0"`): новый клиент видит `beta-0.3.0 > beta-0.2.b`, старый клиент `beta-0.2.9` с числовым сравнением видит `0.3.0 > 0.2.9`; правила RTDB не менялись, секреты и сертификаты не коммитились.
+
+### Пользователь
+да делай все, и на сайте с релизами убери все старые ссылки и замени на новые, и еще там актуальный релиз укажи
+
+### opencode (deepseek)
+Заменил упоминания старого ника `LevMinecraft` на новый `yoisssss` и обновил сайт релизов:
+- заменены все 39 вхождений `LevMinecraft`/`levminecraft` в 9 файлах: `src/main.py` (URL обновлений Android/Windows), `tools/package_windows.py` (`CompanyName`), `site/index.html`, `tests/test_core.py`, `tests/test_site.py`, `IOS_SETUP.md`, `WINDOWS_SETUP.md`, `SITE.md` и исторические записи `CHAT_LOG.md`;
+- ссылки на релизы, `og:image`, ссылки на IPA/APK/EXE и страницы GitHub Pages теперь ведут на `github.com/yoisssss/fluffy-disco` и `yoisssss.github.io/fluffy-disco/`;
+- на лендинге карточка «Сайт» и кнопка «Открыть веб-версию» в диалоге iPhone ведут на рабочую веб-версию `https://yoisssss.github.io/fluffy-disco/` (старый `levminecraft.github.io` после смены ника отдаёт 404);
+- в блоке «Релизы» добавлена строка «Актуальный релиз» со ссылкой на последний релиз GitHub (сейчас `v150`, после пересборки будет обновлена);
+- обновлены ожидания тестов, добавлена проверка `CompanyName = yoisssss`; `compileall`, `ruff`, `pytest` — 125 passed, YAML/JSON валидны;
+- локальный git: remote переключён на `git@github.com:yoisssss/fluffy-disco.git`, `user.name = yoisssss`, `user.email = 95598747+yoisssss@users.noreply.github.com`;
+- FreeDNS-фреймсет `http://aiva.strangled.net/` всё ещё указывает на старый `levminecraft.github.io/fluffy-disco/` (404) — цель нужно обновить в аккаунте FreeDNS, доступа к нему у меня нет.
